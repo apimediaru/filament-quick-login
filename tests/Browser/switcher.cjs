@@ -196,6 +196,19 @@ async function main() {
         const mobileAlex = mobile.getByRole('button', { name: 'Switch account: Alex Rivera' });
         await mobileAlex.waitFor();
         await checkMobileIdentity(mobileAlex, 'Alex Rivera', 'Northwind', 'Administrator, Reviewer');
+        // Workbench has no searchable resources. Reserve space like Filament's global search.
+        await mobile.locator('.fi-topbar-end').evaluate(bar => {
+            const field = document.createElement('input');
+            field.className = 'fi-global-search';
+            field.type = 'search';
+            field.style.cssText = 'width: 18rem; min-width: 0; flex: 0 1 auto';
+            bar.prepend(field);
+        });
+        await checkMobileIdentity(mobileAlex, 'Alex Rivera', 'Northwind', 'Administrator, Reviewer');
+        const avatarBox = await mobile.locator('.fi-topbar .fi-user-menu-trigger').boundingBox();
+        assert.ok(avatarBox.x + avatarBox.width <= (await mobileAlex.boundingBox()).x);
+        assert.ok((await mobile.locator('.fi-topbar input[type=search]').boundingBox()).width > 0);
+
 
         await mobileAlex.click();
         await mobileMenu.waitFor();

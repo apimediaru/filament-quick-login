@@ -133,7 +133,9 @@
 
     @media (max-width: 47.999rem) {
         .fi-quick-login-hints, .fi-quick-login-current .fi-quick-login-chevron { display: none; }
-        .fi-quick-login-switcher { min-width: 0; }
+        .fi-quick-login-switcher { flex-shrink: 0; }
+        .fi-topbar-end:has(~ .fi-quick-login-switcher) { min-width: 0; gap: .5rem; }
+        .fi-topbar-end:has(~ .fi-quick-login-switcher) .fi-user-menu { flex-shrink: 0; }
         .fi-quick-login-current {
             max-width: 100%;
             padding: .25rem .375rem;
@@ -142,6 +144,7 @@
             background: var(--ql-soft);
         }
         .fi-quick-login-current .fi-quick-login-swap { display: block; flex: none; }
+        .fi-topbar-end:has(.fi-global-search) ~ .fi-quick-login-switcher .fi-quick-login-swap { display: none; }
         .fi-quick-login-current .fi-quick-login-identity { max-width: min(44vw, 14rem); }
         .fi-quick-login-current :is(.fi-quick-login-current-organization, .fi-quick-login-roles) {
             display: block;
