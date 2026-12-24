@@ -1,0 +1,34 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, mbstring, pdo_sqlite, xml, zip
+          coverage: none
+      - run: composer validate --strict
+      # Remove once Filament allows a patched OpenSpout. Keep the advisory visible in audits.
+      - name: Allow the OpenSpout reader advisory only in the isolated test environment
+        run: |
+          export COMPOSER_HOME="$RUNNER_TEMP/quick-login-composer"
+          echo "COMPOSER_HOME=$COMPOSER_HOME" >> "$GITHUB_ENV"
+          composer config --global --json policy.advisories.ignore-id \
+            '{"PKSA-fzw3-cjhk-3239":{"on-block":true,"on-audit":false,"reason":"Filament 5 requires OpenSpout 4. Quick Login tests never read spreadsheets."}}'
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - run: composer test
+      - run: composer lint
+      - run: composer analyse
+      - run: bash .github/tests/workbench.sh
+      - run: bash .github/tests/release.sh

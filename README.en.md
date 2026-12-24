@@ -1,0 +1,182 @@
+# Filament Quick Login
+
+[Русский](README.md) · **English**
+
+Sign in as a test user in one click and switch accounts from the Filament top bar. Check the same page with different roles or as employees of different organizations.
+
+> [!WARNING]
+> **Use only in isolated local development. Keep Quick Login disabled in production and on shared environments.**
+> Anyone who can reach the login page while the plugin is active can see the account list and sign in **without a password**, including as an administrator if one is listed.
+>
+> - Install as a development dependency. In production, set `APP_ENV=production`, run `composer install --no-dev` and build the configuration and route caches in the target environment.
+> - Register the plugin only in `local` as shown below. Never expose the local panel through a public tunnel. Use a separate test database and fictional accounts.
+> - After deployment, check that the login page has no account list and that `php artisan route:list --path=quick-login` shows no plugin route.
+
+## Screenshots
+
+| Standard panel | Multiple organizations (multi-tenant) |
+| --- | --- |
+| ![Password login and a flat list of test accounts](docs/screenshots/simple.png) | ![Accounts grouped by Northwind and Contoso on the login page](docs/screenshots/grouped.png) |
+| ![Top bar switcher with the current account marked](docs/screenshots/simple-menu.png) | ![Selecting someone from another organization in the top bar](docs/screenshots/grouped-menu.png) |
+
+On desktop, the account list appears beside the password form. On mobile, open the **Quick login** tab. From an empty email field, press **↓** to select the first available account or **↑** for the last. Use the arrow keys to move, **Enter** to sign in and **Esc** to close the top bar menu.
+
+The top bar shows the current user's name, organization and roles. Switching accounts clears the password confirmation and reloads the current URL, including filters in the query string. Unsaved form data is lost. If the new user cannot access the page, the application may return 403 or 404.
+
+## Installation
+
+Requires PHP 8.3+, Laravel 13 and Filament 5. Once the package is listed on Packagist, run this command in your application directory.
+
+```bash
+composer require --dev 'apimediaru/filament-quick-login:^0.1.1'
+```
+
+To install the development branch directly from GitHub, use the commands below. You need repository access while it is private.
+
+```bash
+composer config repositories.quick-login git https://github.com/apimediaru/filament-quick-login.git
+composer require --dev 'apimediaru/filament-quick-login:dev-main'
+```
+
+> [!NOTE]
+> On a fresh install, Composer may block OpenSpout 4, a dependency of Filament 5.12.7. [Advisory GHSA-84qc-g7hh-cwgg](https://github.com/openspout/openspout/security/advisories/GHSA-84qc-g7hh-cwgg) affects ODS and XLSX readers. Quick Login does not read spreadsheets. Check your application's dependencies and available Filament updates. The exception in this package's CI does not apply to your application.
+
+## Standard panel setup
+
+Keep your normal login form. Register the plugin inside the panel provider's `panel()` method. The `class_exists()` check allows the panel to load without development dependencies.
+
+```php
+use ApiMedia\FilamentQuickLogin\QuickLoginPlugin;
+
+// Keep your normal login form and panel middleware.
+$panel->login();
+
+if ($this->app->environment('local') && class_exists(QuickLoginPlugin::class)) {
+    $panel->plugin(
+        QuickLoginPlugin::make()->users(['alex@example.test', 'anna@example.test']),
+    );
+}
+
+return $panel;
+```
+
+Use a session guard with an Eloquent provider and an `email` field on the user model. Your application creates users, assigns roles and manages memberships. The plugin requires no published configuration or migrations.
+
+| Method | Argument | When to use it |
+| --- | --- | --- |
+| `users()` | A list of email addresses or a callback returning the list | Always. An empty list hides the component |
+| `roles()` | An enum class for Spatie or a callback receiving the user | Show role labels |
+| `tenant()` | A callback receiving the user and returning an organization or `null` | Group accounts by organization |
+
+To share a list with your seeder, use `->users(fn (): array => config('dev.quick_login_emails', []))` and return an array of addresses from that setting. If a record is missing, the row prompts you to run the application seeder. Duplicate database matches and a failed `FilamentUser::canAccessPanel()` check prevent sign-in.
+
+In the examples below, replace the `QuickLoginPlugin::make()…` expression inside the same environment check. Place `use` imports at the top of the file.
+
+## Role labels
+
+If your user model uses `Spatie\Permission\Traits\HasRoles` from Laravel Permission 7 or 8, pass your role enum.
+
+```php
+use App\Enums\UserRole;
+
+QuickLoginPlugin::make()
+    ->users(['alex@example.test', 'anna@example.test'])
+    ->roles(UserRole::class);
+```
+
+Role names match backed enum values or plain enum case names. Cases implementing `Filament\Support\Contracts\HasLabel` supply their labels. Unknown roles and cases without a label keep their original names.
+
+For custom roles, provide a callback returning a string, an enum case or an array of either. This example assumes the application casts the role names to an array.
+
+```php
+use App\Models\User;
+
+QuickLoginPlugin::make()
+    ->users(['alex@example.test', 'anna@example.test'])
+    ->roles(fn (User $user): array => $user->role_names ?? []);
+```
+
+The optional `roles()` method adds labels to the login list, switcher and top bar. The `users()` list determines which accounts are available.
+
+## Multiple organizations
+
+Add `tenant()` when the application can identify one organization per account. Here the application supplies `currentOrganization()` and `UserRole` labels the Spatie roles.
+
+```php
+use App\Enums\UserRole;
+use App\Models\User;
+
+QuickLoginPlugin::make()
+    ->users(['alex@example.test', 'anna@example.test', 'eva@example.test', 'hugo@example.test'])
+    ->roles(UserRole::class)
+    ->tenant(fn (User $user) => $user->currentOrganization());
+```
+
+Return an object with a `getKey()` method returning an integer or string, and a display name. An Eloquent model works. Return `null` when you cannot determine a single organization. This disables quick login for the account. The plugin groups accounts by key and checks membership again before login. A stale selection returns HTTP 403 and preserves the session.
+
+**Scope of multi-tenancy support.** Select a different user to change organizations. Your application handles data isolation and switching the active tenant of a single user. Grouping works without native Filament tenancy. Omit `roles()` and the `UserRole` import if you do not need role labels.
+
+## User and organization names
+
+The default is the `name` attribute. Models implementing `Filament\Models\Contracts\HasName` can override it with `getFilamentName()`. Each model controls its own display name without additional plugin configuration.
+
+```php
+use Filament\Models\Contracts\HasName;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+
+class User extends Authenticatable implements HasName
+{
+    public function getFilamentName(): string
+    {
+        return trim($this->first_name.' '.$this->last_name) ?: $this->email;
+    }
+}
+
+class Organization extends Model implements HasName
+{
+    public function getFilamentName(): string
+    {
+        return $this->company_name;
+    }
+}
+```
+
+The login page and top bar display names as plain text. A blank organization name disables quick login for its users. Define any fallback directly in `getFilamentName()`.
+
+## Workbench demo
+
+Run these commands in a clone of the package repository.
+
+```bash
+composer install
+composer workbench:build
+composer workbench:serve
+```
+
+The build creates a local SQLite database with nine accounts in three organizations. On mobile, open **Quick login**. To use the password form, sign in with `alex@example.test` or `anna@example.test` and the password `password`. Use the top bar button to open the account list.
+
+To test SPA navigation and permissions, sign in as Alex Rivera, open **Alex-only dashboard**, change **Status** and switch to Anna Chen. Filament returns 403 at the same URL. [Open Workbench](http://127.0.0.1:8000/login)
+
+## Checks
+
+```bash
+composer test
+composer lint
+composer analyse
+bash .github/tests/workbench.sh
+bash .github/tests/release.sh
+```
+
+The release check installs the package from an archive of the current `HEAD`. For browser tests, keep Workbench running and run the following in a second terminal.
+
+```bash
+playwright_dir=$(mktemp -d)
+npm install --prefix "$playwright_dir" playwright
+"$playwright_dir/node_modules/.bin/playwright" install chromium
+NODE_PATH="$playwright_dir/node_modules" node tests/Browser/switcher.cjs
+```
+
+## License
+
+[MIT](LICENSE)
