@@ -77,7 +77,7 @@ Use a session guard with an Eloquent provider and an `email` field on the user m
 | Method | Argument | When to use it |
 | --- | --- | --- |
 | `users()` | A list of email addresses or a callback returning the list | Always. An empty list hides the component |
-| `roles()` | An enum class for Spatie or a callback receiving the user | Show role labels |
+| `roles()` | A callback receiving the user or an enum class | Optional. Show role labels |
 | `tenant()` | A callback receiving the user and returning an organization or `null` | Group accounts by organization |
 
 To share a list with your seeder, use `->users(fn (): array => config('dev.quick_login_emails', []))` and return an array of addresses from that setting. If a record is missing, the row prompts you to run the application seeder. Duplicate database matches and a failed `FilamentUser::canAccessPanel()` check prevent sign-in.
@@ -86,7 +86,68 @@ In the examples below, replace the `QuickLoginPlugin::make()…` expression insi
 
 ## Role labels
 
-If your user model uses `Spatie\Permission\Traits\HasRoles` from Laravel Permission 7 or 8, pass your role enum.
+**`roles()` is optional.** It adds labels to the login list, account switcher and top bar. The `users()` method lists the accounts and your application controls access. Grouping by organization also works without roles.
+
+### No roles
+
+If your application has no roles or you want to hide them, just specify the users.
+
+```php
+QuickLoginPlugin::make()
+    ->users(['alex@example.test', 'anna@example.test']);
+```
+
+### Without an enum
+
+If your `User` model uses the `Spatie\Permission\Traits\HasRoles` trait from Laravel Permission, you can display the assigned role names directly. The `getRoleNames()` method returns a collection and `all()` converts it to an array.
+
+```php
+use App\Models\User;
+
+QuickLoginPlugin::make()
+    ->users(['alex@example.test', 'anna@example.test'])
+    ->roles(fn (User $user): array => $user->getRoleNames()->all());
+```
+
+If your application stores a single role in a string column such as `role`, read it directly from the user model.
+
+```php
+use App\Models\User;
+
+QuickLoginPlugin::make()
+    ->users(['alex@example.test', 'anna@example.test'])
+    ->roles(fn (User $user): array => filled($user->role) ? [$user->role] : []);
+```
+
+The callback can return a string, an enum case or an array of either. Return `[]` to hide the label for a particular user.
+
+### With an enum and Filament labels
+
+`UserRole::class` refers to a PHP enum **in your application**. Create one if you want to show “Administrator” instead of `admin`. For example, put the following in `app/Enums/UserRole.php`.
+
+```php
+<?php
+
+namespace App\Enums;
+
+use Filament\Support\Contracts\HasLabel;
+
+enum UserRole: string implements HasLabel
+{
+    case Admin = 'admin';
+    case Manager = 'manager';
+
+    public function getLabel(): string
+    {
+        return match ($this) {
+            self::Admin => 'Administrator',
+            self::Manager => 'Manager',
+        };
+    }
+}
+```
+
+Pass the enum class in your panel provider.
 
 ```php
 use App\Enums\UserRole;
@@ -96,31 +157,19 @@ QuickLoginPlugin::make()
     ->roles(UserRole::class);
 ```
 
-Role names match backed enum values or plain enum case names. Cases implementing `Filament\Support\Contracts\HasLabel` supply their labels. Unknown roles and cases without a label keep their original names.
+The plugin calls `$user->getRoleNames()` and matches each name to an enum value. If Anna only has the `manager` role, only “Manager” appears next to her name. For a plain enum, the plugin matches case names.
 
-For custom roles, provide a callback returning a string, an enum case or an array of either. This example assumes the application casts the role names to an array.
-
-```php
-use App\Models\User;
-
-QuickLoginPlugin::make()
-    ->users(['alex@example.test', 'anna@example.test'])
-    ->roles(fn (User $user): array => $user->role_names ?? []);
-```
-
-The optional `roles()` method adds labels to the login list, switcher and top bar. The `users()` list determines which accounts are available.
+If a role is missing from the enum or has no `HasLabel` label, the plugin displays the original role name. If your model has no `getRoleNames()` method, use a callback as shown above.
 
 ## Multiple organizations
 
-Add `tenant()` when the application can identify one organization per account. Here the application supplies `currentOrganization()` and `UserRole` labels the Spatie roles.
+Add `tenant()` when the application can identify one organization per account. The application supplies the `currentOrganization()` method in this example.
 
 ```php
-use App\Enums\UserRole;
 use App\Models\User;
 
 QuickLoginPlugin::make()
     ->users(['alex@example.test', 'anna@example.test', 'eva@example.test', 'hugo@example.test'])
-    ->roles(UserRole::class)
     ->tenant(fn (User $user) => $user->currentOrganization());
 ```
 
@@ -128,7 +177,7 @@ Return an object with a `getKey()` method returning an integer or string, and a 
 
 Groups cycle through purple, teal, blue and coral in the order they first appear in `users()`. The group without an organization also takes a slot. Reordering groups can change a company's color.
 
-**Scope of multi-tenancy support.** Select a different user to change organizations. Your application handles data isolation and switching the active tenant of a single user. Grouping works without native Filament tenancy. Omit `roles()` and the `UserRole` import if you do not need role labels.
+**Scope of multi-tenancy support.** Select a different user to change organizations. Your application handles data isolation and switching the active tenant of a single user. Grouping works without native Filament tenancy. To add role labels, call `roles()` in the same chain.
 
 ## User and organization names
 
