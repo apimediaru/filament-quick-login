@@ -3,7 +3,21 @@
         x-bind:role="$refs.panel.hasAttribute('role') ? null : 'menu'"
         x-on:submit="$refs.query.value = window.location.search.slice(1)"
     @else
-        x-data x-on:keydown.down.prevent="$focus.wrap().next()" x-on:keydown.up.prevent="$focus.wrap().previous()"
+        x-data="{
+            describeShortcut() {
+                const email = document.querySelector('form#form input[type=email]')
+                if (!email) return
+                const ids = new Set((email.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean))
+                if ($el.getClientRects().length && $el.querySelector('button:enabled')) ids.add('fi-quick-login-shortcut')
+                else ids.delete('fi-quick-login-shortcut')
+                if (ids.size) email.setAttribute('aria-describedby', [...ids].join(' '))
+                else email.removeAttribute('aria-describedby')
+            }
+        }"
+        x-init="$nextTick(() => describeShortcut())"
+        x-on:resize.window="describeShortcut()"
+        x-on:focusin.window="if ($event.target.matches('form#form input[type=email]')) describeShortcut()"
+        x-on:keydown.down.prevent="$focus.wrap().next()" x-on:keydown.up.prevent="$focus.wrap().previous()"
         x-on:keydown.window="
             if (($event.key === 'ArrowDown' || $event.key === 'ArrowUp')
                 && !$event.defaultPrevented && !$event.isComposing
@@ -24,7 +38,14 @@
         <input type="hidden" name="query" value="{{ $query }}" x-ref="query">
     @endif
 
-    <h2 id="fi-quick-login-heading">{{ $switcher ? __('filament-quick-login::login.switch') : __('filament-quick-login::login.title') }}</h2>
+    <h2>
+        <span id="fi-quick-login-heading">
+            {{ $switcher ? __('filament-quick-login::login.switch') : __('filament-quick-login::login.title') }}
+        </span>
+        @unless ($switcher)
+            <x-filament::badge color="gray" icon="heroicon-m-code-bracket" aria-hidden="true">local</x-filament::badge>
+        @endunless
+    </h2>
 
     <div class="fi-quick-login-groups" @if ($switcher) role="none" @endif>
         @foreach ($groups as $group)
@@ -63,8 +84,8 @@
                                 @include('filament-quick-login::role-labels', ['labels' => $account['roles']])
                                 @if ($account['current'])
                                     <x-heroicon-m-check class="fi-quick-login-end" aria-hidden="true" />
-                                @else
-                                    <x-heroicon-m-arrow-turn-down-left class="fi-quick-login-end" aria-hidden="true" />
+                                @elseif ($account['selection'] !== null)
+                                    <x-heroicon-m-arrow-right-end-on-rectangle class="fi-quick-login-end" aria-hidden="true" />
                                 @endif
                             </button>
                         </li>
@@ -74,8 +95,11 @@
         @endforeach
     </div>
 
+    @unless ($switcher)
+        <span id="fi-quick-login-shortcut" hidden>{{ __('filament-quick-login::login.shortcut') }}</span>
+    @endunless
     <div class="fi-quick-login-hints" aria-hidden="true">
-        <span><kbd>↑</kbd><kbd>↓</kbd> {{ __('filament-quick-login::login.select') }}</span>
+        <span><kbd>↑</kbd><kbd>↓</kbd> {{ $switcher ? __('filament-quick-login::login.select') : __('filament-quick-login::login.select_account') }}</span>
         <span><kbd>↵</kbd> {{ __('filament-quick-login::login.enter') }}</span>
         @if ($switcher)
             <span><kbd>Esc</kbd> {{ __('filament-quick-login::login.close') }}</span>

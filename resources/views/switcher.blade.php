@@ -41,7 +41,5 @@
 
             @include('filament-quick-login::accounts', ['switcher' => true])
         </x-filament::dropdown>
-
-        @include('filament-quick-login::account-styles')
     @endisset
 </div>

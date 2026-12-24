@@ -21,6 +21,8 @@ Sign in as a test user in one click and switch accounts from the Filament top ba
 
 On desktop, the account list appears beside the password form. On mobile, open the **Quick login** tab. From an empty email field, press **↓** to select the first available account or **↑** for the last. Use the arrow keys to move, **Enter** to sign in and **Esc** to close the top bar menu.
 
+When you sign in with a password, Filament handles the second factor. The account list and tabs disappear during the [verification step](docs/screenshots/mfa.png). **Quick login and account switching do not ask for a password or a second factor.** Use password login to test multi-factor authentication.
+
 The top bar shows the current user's name, organization and roles. Switching accounts clears the password confirmation and reloads the current URL, including filters in the query string. Unsaved form data is lost. If the new user cannot access the page, the application may return 403 or 404.
 
 ## Installation
@@ -31,11 +33,11 @@ Requires PHP 8.3+, Laravel 13 and Filament 5. Once the package is listed on Pack
 composer require --dev 'apimediaru/filament-quick-login:^0.1.1'
 ```
 
-To install the development branch directly from GitHub, use the commands below. You need repository access while it is private.
+Before the package is listed on Packagist, install the release directly from GitHub.
 
 ```bash
 composer config repositories.quick-login git https://github.com/apimediaru/filament-quick-login.git
-composer require --dev 'apimediaru/filament-quick-login:dev-main'
+composer require --dev 'apimediaru/filament-quick-login:^0.1.1'
 ```
 
 > [!NOTE]
@@ -59,6 +61,16 @@ if ($this->app->environment('local') && class_exists(QuickLoginPlugin::class)) {
 
 return $panel;
 ```
+
+After registering the plugin in your local panel, publish the styles. Repeat this step after package updates unless your application runs `filament:upgrade` automatically.
+
+```bash
+php artisan filament:assets
+```
+
+Filament loads the stylesheet on the login page and in the top bar. The component uses the panel’s `gray` and `primary` palettes in light and dark mode. No custom theme or Vite build is required.
+
+If your project tracks published styles in Git, add `/public/css/apimediaru/filament-quick-login/` to the application’s `.gitignore`. This stylesheet is only needed locally.
 
 Use a session guard with an Eloquent provider and an `email` field on the user model. Your application creates users, assigns roles and manages memberships. The plugin requires no published configuration or migrations.
 
@@ -113,6 +125,8 @@ QuickLoginPlugin::make()
 ```
 
 Return an object with a `getKey()` method returning an integer or string, and a display name. An Eloquent model works. Return `null` when you cannot determine a single organization. This disables quick login for the account. The plugin groups accounts by key and checks membership again before login. A stale selection returns HTTP 403 and preserves the session.
+
+Groups cycle through purple, teal, blue and coral in the order they first appear in `users()`. The group without an organization also takes a slot. Reordering groups can change a company's color.
 
 **Scope of multi-tenancy support.** Select a different user to change organizations. Your application handles data isolation and switching the active tenant of a single user. Grouping works without native Filament tenancy. Omit `roles()` and the `UserRole` import if you do not need role labels.
 

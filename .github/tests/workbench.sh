@@ -15,6 +15,11 @@ curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1
 grep -Fq 'Alex Rivera' "$tmp/login.html"
 grep -Fq 'anna@example.test' "$tmp/login.html"
 
+stylesheet=/css/apimediaru/filament-quick-login/quick-login.css
+grep -Fq "$stylesheet" "$tmp/login.html"
+curl --fail --silent --show-error --max-time 10 "$base$stylesheet" --output "$tmp/quick-login.css"
+cmp resources/css/quick-login.css "$tmp/quick-login.css"
+
 mapfile -t form < <(php -r '
 $document = new DOMDocument();
 $document->loadHTMLFile($argv[1], LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
@@ -33,3 +38,4 @@ test "$status" = 302
 
 curl --fail --silent --show-error --max-time 10 --cookie "$tmp/cookies" --output "$tmp/dashboard.html" "$base/"
 grep -Fq 'Dashboard' "$tmp/dashboard.html"
+grep -Fq "$stylesheet" "$tmp/dashboard.html"

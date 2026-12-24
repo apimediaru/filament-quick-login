@@ -3,11 +3,13 @@
 namespace ApiMedia\FilamentQuickLogin;
 
 use Closure;
+use Filament\Auth\Pages\Login;
 use Filament\Contracts\Plugin;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
 use Filament\Panel;
+use Filament\Support\Assets\Css;
 use Filament\Support\Contracts\HasLabel;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Auth\EloquentUserProvider;
@@ -23,6 +25,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Route;
+use Livewire\Livewire;
 use UnitEnum;
 
 use function Illuminate\Support\enum_value;
@@ -83,6 +86,10 @@ final class QuickLoginPlugin implements Plugin
 
     public function register(Panel $panel): void
     {
+        $panel->assets([
+            Css::make('quick-login', __DIR__.'/../resources/css/quick-login.css'),
+        ], package: 'apimediaru/filament-quick-login');
+
         $panel->routes(static function (): void {
             Route::post('/quick-login', static function (Request $request): RedirectResponse {
                 $panel = Filament::getCurrentPanel();
@@ -95,20 +102,36 @@ final class QuickLoginPlugin implements Plugin
             })->middleware(PreventRequestForgery::class)->name(self::ID);
         });
 
-        $panel->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn (): View|string => $this->render($panel, request()));
-        $panel->renderHook(PanelsRenderHook::TOPBAR_END, fn (): View|string => $this->render($panel, request(), switcher: true));
+        foreach ([
+            PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE,
+            PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
+            PanelsRenderHook::TOPBAR_END,
+        ] as $hook) {
+            $panel->renderHook($hook, fn (): View|string => $this->render($panel, request(), $hook));
+        }
     }
 
     public function boot(Panel $panel): void {}
 
-    private function render(Panel $panel, Request $request, bool $switcher = false): View|string
+    private function render(Panel $panel, Request $request, string $hook): View|string
     {
+        $page = Livewire::current();
+        if ($page instanceof Login && filled($page->userUndertakingMultiFactorAuthentication)) {
+            return '';
+        }
+
         $guard = $this->guard($panel, $request);
 
         if ($guard === null || ($emails = $this->allowedEmails()) === []) {
             return '';
         }
 
+        // Keep the mobile method selector before the password fields in the tab order.
+        if ($hook === PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE) {
+            return view('filament-quick-login::methods');
+        }
+
+        $switcher = $hook === PanelsRenderHook::TOPBAR_END;
         $path = null;
         $currentUser = null;
 

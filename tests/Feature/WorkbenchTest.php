@@ -1,11 +1,14 @@
 <?php
 
 use ApiMedia\FilamentQuickLogin\QuickLoginPlugin;
+use ApiMedia\FilamentQuickLogin\Tests\Fixtures\UserWithEmailAuthentication;
 use ApiMedia\FilamentQuickLogin\Tests\Fixtures\UserWithFilamentName;
 use ApiMedia\FilamentQuickLogin\Tests\Fixtures\UserWithRoleNames;
 use ApiMedia\FilamentQuickLogin\Workbench\DemoUsersSeeder;
 use ApiMedia\FilamentQuickLogin\Workbench\Organization;
 use ApiMedia\FilamentQuickLogin\Workbench\User;
+use Filament\Auth\MultiFactor\Email\EmailAuthentication;
+use Filament\Auth\MultiFactor\Email\Notifications\VerifyEmailAuthentication;
 use Filament\Auth\Pages\Login;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\HasName;
@@ -14,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\HtmlString;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
@@ -313,6 +317,41 @@ it('keeps the normal Filament password login available for users outside the lis
     $this->assertAuthenticatedAs($user, 'workbench');
 });
 
+it('leaves the second factor entirely to Filament during password login', function (): void {
+    Notification::fake();
+    config(['auth.providers.workbench.model' => UserWithEmailAuthentication::class]);
+    Filament::getPanel('workbench')->multiFactorAuthentication(EmailAuthentication::make());
+    workbenchPlugin()->tenant(fn () => null)->roles(fn () => []);
+
+    $this->get('/login')->assertOk()->assertSee('fi-quick-login-tabs');
+    // Livewire's test requests skip the session middleware required by the plugin.
+    Livewire::listen('render', fn () => request()->setLaravelSession(session()->driver()));
+    $login = Livewire::test(Login::class)
+        ->assertSee('fi-quick-login-card', false)
+        ->set('data.email', 'alex@example.test')
+        ->set('data.password', 'password')
+        ->call('authenticate')
+        ->assertHasNoErrors()
+        ->assertSee('id="multiFactorChallengeForm"', false)
+        ->assertDontSee('fi-quick-login-tabs', false)
+        ->assertDontSee('fi-quick-login-card', false);
+
+    $this->assertGuest('workbench');
+    $user = UserWithEmailAuthentication::query()->where('email', 'alex@example.test')->sole();
+    $code = Notification::sent($user, VerifyEmailAuthentication::class)->sole()->code;
+    $login->set('data.multiFactor.email_code.code', $code === '000000' ? '111111' : '000000')
+        ->call('authenticate')
+        ->assertHasErrors(['data.multiFactor.email_code.code'])
+        ->assertDontSee('fi-quick-login-card', false);
+
+    $this->assertGuest('workbench');
+    $login->set('data.multiFactor.email_code.code', $code)
+        ->call('authenticate')
+        ->assertHasNoErrors()
+        ->assertRedirect('/');
+    $this->assertAuthenticatedAs($user, 'workbench');
+});
+
 it('switches from the header and returns to the original page for authorization as the new user', function (): void {
     $alex = User::query()->where('email', 'alex@example.test')->sole();
     $zoe = User::query()->where('email', 'zoe@example.test')->sole();
@@ -395,7 +434,7 @@ it('uses the panel language and shows initials and the active account', function
     $alex->update(['name' => 'Алексей Орлов']);
 
     $this->get('/login')->assertOk()
-        ->assertSeeText('Быстрый вход')->assertSeeText('По почте')->assertSeeText('АО')
+        ->assertSeeText('Быстрый вход')->assertSeeText('Выбрать аккаунт')->assertSeeText('По почте')->assertSeeText('АО')
         ->assertDontSee('aria-current="true"', false);
 
     $page = $this->actingAs($alex, 'workbench')->get('/')->assertOk()
@@ -484,6 +523,24 @@ it('rejects a blank Filament organization name even when the name attribute exis
     $this->assertGuest('workbench');
     $page = $this->get('/login')->assertOk()->assertDontSeeText('Internal name');
     expect(accountSelection($page))->toBeEmpty();
+});
+
+it('cycles four group colors in the same order on login and in the switcher', function (): void {
+    $emails = ['eva@example.test', 'alex@example.test', 'anna@example.test', 'dan@example.test', 'zoe@example.test'];
+    workbenchPlugin()->users($emails)->tenant(fn (User $user): User => $user);
+
+    $groups = [];
+    foreach ([0, 1, 2, 3, 0] as $index => $color) {
+        $groups[] = 'class="fi-quick-login-group" data-color="'.$color.'"';
+        $groups[] = $emails[$index];
+    }
+
+    $this->get('/login')->assertOk()->assertSeeInOrder($groups, false);
+
+    $this->actingAs(User::query()->where('email', 'dan@example.test')->sole(), 'workbench');
+    $this->get('/')->assertOk()
+        ->assertSee('class="fi-quick-login-current" data-color="3"', false)
+        ->assertSeeInOrder($groups, false);
 });
 
 it('groups by organization key even when companies have the same name', function (): void {
