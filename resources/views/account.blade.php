@@ -19,9 +19,6 @@
     @endif
         <span class="fi-quick-login-identity">
             <strong>{{ $label }}</strong>
-            @if ($distinctIdentifier)
-                <span class="fi-quick-login-identifier" id="{{ $identifierId }}">{{ $account['identifier'] }}</span>
-            @endif
         </span>
         @if ($account['current'])
             <x-heroicon-m-check class="fi-quick-login-end" aria-hidden="true" />
@@ -33,6 +30,9 @@
         </button>
     @else
         </div>
+    @endif
+    @if ($distinctIdentifier)
+        <span class="fi-quick-login-identifier" id="{{ $identifierId }}">{{ $account['identifier'] }}</span>
     @endif
     @component('filament-quick-login::role-labels', [
         'labels' => $account['roles'],

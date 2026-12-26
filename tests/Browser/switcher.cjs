@@ -109,7 +109,7 @@ async function checkAccountAlignment(container) {
         const role = box('.fi-quick-login-role-toggle');
         const identity = box('.fi-quick-login-identity');
         return {
-            belowIdentity: !role || role.top >= identity.bottom,
+            fits: !role || role.left >= identity.right || role.top >= identity.bottom,
             right: icon.right,
             offset: icon.top + icon.height / 2 - avatar.top - avatar.height / 2,
             gap: role ? icon.left - role.right : null,
@@ -117,7 +117,7 @@ async function checkAccountAlignment(container) {
     }));
     assert.ok(rows.length > 1);
     for (const row of rows) {
-        assert.ok(row.belowIdentity, 'every role has its own line below the account identity');
+        assert.ok(row.fits, 'the role sits beside the name or wraps without overlap');
         assert.ok(Math.abs(row.right - rows[0].right) < 1, 'all row actions share the same right edge');
         assert.ok(Math.abs(row.offset) < 1, 'the action stays aligned with the avatar');
         assert.ok(row.gap === null || row.gap >= 8, 'role controls stay clear of the action');
@@ -159,6 +159,10 @@ async function checkNativeTenancy(browser) {
         const northRoles = roleDetails(northLogin);
         const southRoles = roleDetails(southLogin);
         await compactRoles(northRoles, 'Manager', 9);
+        const name = await northLogin.boundingBox();
+        const pill = await northRoles.getByRole('button').boundingBox();
+        assert.ok(pill.x > name.x + name.width && pill.y < name.y + name.height && pill.height <= 17,
+            'a compact role fits next to a short name');
         assert.equal(await northLogin.locator('..').locator('.fi-quick-login-avatar').innerText(), 'IP');
         assert.equal(await northRoles.locator('.fi-quick-login-roles').evaluate(el => el.scrollWidth <= el.clientWidth),
             true, 'the short role fits beside its count even on mobile');

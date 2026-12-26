@@ -8,7 +8,7 @@
         x-bind:aria-describedby="$id('fi-quick-login-role-summary')"
     @endif
     aria-expanded="false" x-bind:aria-expanded="expanded.toString()"
-    x-on:click="expanded = !expanded; if (expanded) $nextTick(() => $refs.list.scrollIntoView({ block: 'nearest' }))"
+    x-on:click="expanded = !expanded; if (expanded) $nextTick(() => ($refs.list.lastElementChild ?? $refs.list).scrollIntoView({ block: 'nearest' }))"
 >
     <span class="fi-quick-login-roles" x-ref="label" x-bind:id="$id('fi-quick-login-role-summary')">{{ $labels[0] }}</span>
     @if (count($labels) > 1)
