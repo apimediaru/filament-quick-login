@@ -8,6 +8,7 @@ use ApiMedia\FilamentQuickLogin\Workbench\Organization;
 use ApiMedia\FilamentQuickLogin\Workbench\User;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use Illuminate\View\ViewException;
 
 beforeEach(function (): void {
@@ -31,16 +32,26 @@ it('selects both same-named companies by exact identifier and preserves the acti
     }
     $ivan = $array ? UserWithArrayTenants::query()->where('username', 'ivan')->sole() : ivan();
     $memberships = DB::table('workbench_memberships')->get()->toArray();
+    $assertCurrentPair = function (TestResponse $header, string $company): void {
+        $xpath = quickLoginXPath($header);
+        $active = '//li[@aria-current="true"]';
+        $pair = "//div[h3[normalize-space(text())='$company']]"
+            .$active.'[@data-identifier="ivan" and not(.//button[@name="selection"])]';
+        expect($xpath->query($active)->length)->toBe(1)
+            ->and($xpath->query($pair)->length)->toBe(1)
+            ->and(accountSelection($header, 'ivan', $company))->toBeEmpty();
+    };
+
     $page = $this->get('/native/login')->assertOk()->assertSeeText(['Meridian (north-hub)', 'Meridian (south-hub)']);
     $north = accountSelection($page, 'ivan', 'Meridian (north-hub)');
     $south = accountSelection($page, 'ivan', 'Meridian (south-hub)');
     expect($north)->not->toBeEmpty()->not->toBe($south)
         ->and($south)->not->toBeEmpty()
-        ->and(quickLoginRoleList($page, 'Ivan Petrov · Meridian (north-hub)'))->toBe([
+        ->and(quickLoginRoleList($page, 'Ivan Petrov · ivan · Meridian (north-hub)'))->toBe([
             'Manager', 'Reviewer', 'Coordinator', 'Analyst', 'Dispatcher', 'Supervisor', 'Operator', 'Auditor', 'Editor', 'Observer',
         ])
-        ->and(quickLoginRoleList($page, 'Ivan Petrov · Meridian (south-hub)'))->toHaveCount(2)
-        ->and(quickLoginRoleList($page, 'Anna Chen · Northwind'))->toBe([])
+        ->and(quickLoginRoleList($page, 'Ivan Petrov · ivan · Meridian (south-hub)'))->toHaveCount(2)
+        ->and(quickLoginRoleList($page, 'Anna Chen · anna · Northwind'))->toBe([])
         ->and(Filament::getTenant())->toBeNull();
 
     $this->withCookie(config('session.cookie'), session()->getId())
@@ -51,10 +62,8 @@ it('selects both same-named companies by exact identifier and preserves the acti
     $this->withCookie(config('session.cookie'), session()->getId());
     $header = $this->get('/native/south-hub?filters[status]=closed')->assertOk()
         ->assertSeeText('Meridian (south-hub)');
-    $active = quickLoginXPath($header)->query('//button[@name="selection" and @aria-current="true"]');
-    expect($active->length)->toBe(1)
-        ->and($active->item(0)->getAttribute('value'))->toBe(accountSelection($header, 'ivan', 'Meridian (south-hub)'))
-        ->and(Filament::getTenant()->slug)->toBe('south-hub');
+    $assertCurrentPair($header, 'Meridian (south-hub)');
+    expect(Filament::getTenant()->slug)->toBe('south-hub');
 
     $this->post('/native/quick-login', [
         '_token' => session()->token(),
@@ -66,9 +75,7 @@ it('selects both same-named companies by exact identifier and preserves the acti
 
     $this->withCookie(config('session.cookie'), session()->getId());
     $header = $this->get('/native/north-hub')->assertOk();
-    $active = quickLoginXPath($header)->query('//button[@name="selection" and @aria-current="true"]');
-    expect($active->length)->toBe(1)
-        ->and($active->item(0)->getAttribute('value'))->toBe(accountSelection($header, 'ivan', 'Meridian (north-hub)'));
+    $assertCurrentPair($header, 'Meridian (north-hub)');
 })->with(['collection' => false, 'array with duplicate memberships' => true]);
 
 it('uses a global one-argument role callback for both companies and distinguishes their headings', function (): void {
@@ -76,7 +83,7 @@ it('uses a global one-argument role callback for both companies and distinguishe
     $page = $this->get('/native/login')->assertOk();
     foreach (['Meridian (north-hub)', 'Meridian (south-hub)'] as $company) {
         expect(accountSelection($page, 'ivan', $company))->not->toBeEmpty()
-            ->and(quickLoginRoleList($page, 'Ivan Petrov · '.$company))->toBe(['Same role']);
+            ->and(quickLoginRoleList($page, 'Ivan Petrov · ivan · '.$company))->toBe(['Same role']);
     }
 
     $this->withCookie(config('session.cookie'), session()->getId())
@@ -103,7 +110,7 @@ it('preserves a native Filament panel without opt-in and a service panel without
         ->assertRedirect('/native-default/north-hub');
     $this->withCookie(config('session.cookie'), session()->getId());
     $page = $this->get('/native-default/north-hub')->assertOk()->assertDontSee('fi-quick-login-organization"', false);
-    expect(accountSelection($page, $ivan->email))->not->toBeEmpty();
+    expect(accountSelection($page, $ivan->email))->toBeEmpty();
 
     $ivan->organizations()->detach();
     $this->get('/other')->assertOk()->assertSeeText('Ivan Petrov')->assertDontSee('fi-quick-login-organization"', false);
@@ -137,13 +144,13 @@ it('requires HasTenants even when no configured user has been found yet', functi
     $this->withoutExceptionHandling()->get('/native/login');
 })->throws(ViewException::class, 'requires the user model to implement Filament HasTenants');
 
-it('renders a disabled row at zero eligible tenants without calling the required tenant role callback', function (): void {
+it('shows the unavailable reason at zero eligible tenants without calling the required tenant role callback', function (): void {
     $ivan = ivan();
     $ivan->organizations()->updateExistingPivot($ivan->getTenants(Filament::getPanel('native'))->modelKeys()[0], ['listed' => false]);
     $ivan->organizations()->updateExistingPivot($ivan->getTenants(Filament::getPanel('native'))->sole()->getKey(), ['allowed' => false]);
     nativePlugin()->users(['ivan'], column: 'username')->roles(fn (User $user, Organization $company) => throw new RuntimeException('Unexpected callback'));
 
-    $login = $this->get('/native/login')->assertOk()->assertSeeText('This account has no available organizations.');
+    $login = $this->get('/native/login')->assertOk()->assertSeeText('No available organizations');
     expect(accountSelection($login, 'ivan'))->toBeEmpty();
     $alex = User::query()->where('username', 'alex')->sole();
     $this->actingAs($alex, 'workbench');
@@ -152,7 +159,7 @@ it('renders a disabled row at zero eligible tenants without calling the required
 
         return [];
     });
-    $page = $this->get('/native/northwind')->assertOk()->assertSeeText('This account has no available organizations.');
+    $page = $this->get('/native/northwind')->assertOk()->assertSeeText('No available organizations');
     expect(accountSelection($page, 'ivan'))->toBeEmpty();
 });
 
@@ -181,13 +188,13 @@ it('checks membership and access separately again before switching and leaves th
     $this->assertAuthenticatedAs($alex, 'workbench');
     expect(session()->getId())->toBe($sessionId)->and(session()->token())->toBe($token);
 
-    $page = $this->get('/native/northwind')->assertOk()->assertDontSeeText('Meridian (south-hub)');
+    $page = $this->get('/native/northwind')->assertOk();
     if ($change === 'panel') {
-        $page->assertSeeText('This account cannot access this panel.');
+        $page->assertSeeText('No access to this panel');
         expect(accountSelection($page, 'ivan'))->toBeEmpty();
     } else {
-        expect(accountSelection($page, 'ivan', 'Meridian'))->not->toBeEmpty()
-            ->and(accountSelection($page, 'ivan'))->not->toBeEmpty();
+        expect(accountSelection($page, 'ivan', 'Meridian (north-hub)'))->not->toBeEmpty()
+            ->and(accountSelection($page, 'ivan', 'Meridian (south-hub)'))->toBeEmpty();
     }
 })->with(['listed', 'allowed', 'panel']);
 

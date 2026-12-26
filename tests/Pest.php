@@ -30,7 +30,7 @@ function accountSelection(TestResponse $page, string $identifier = 'alex@example
 {
     $xpath = quickLoginXPath($page);
     $scope = $company === null ? '' : "//div[h3[normalize-space(text())='$company']]";
-    $buttons = $xpath->query("$scope//button[@name='selection'][.//span[@class='fi-quick-login-identifier' and normalize-space(.)='$identifier']]");
+    $buttons = $xpath->query("$scope//li[@data-identifier='$identifier']/button[@name='selection']");
     expect($buttons->length)->toBeLessThanOrEqual(1);
 
     return $buttons->item(0)?->getAttribute('value') ?? '';
@@ -38,7 +38,8 @@ function accountSelection(TestResponse $page, string $identifier = 'alex@example
 
 function quickLoginRoleList(TestResponse $page, string $account): array
 {
-    $labels = quickLoginXPath($page)->query("//ul[@class='fi-quick-login-role-list' and @aria-label='Roles for $account']/li");
+    $list = "//ul[@class='fi-quick-login-role-list' and @aria-label='Roles for $account']";
+    $labels = quickLoginXPath($page)->query("$list/li");
 
     return array_map(fn (DOMNode $item): string => trim($item->textContent), iterator_to_array($labels));
 }

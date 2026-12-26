@@ -77,7 +77,7 @@ if ($response->getStatusCode() !== 200 || ! str_contains($response->getContent()
     throw new RuntimeException('The Filament login page failed to load.', $response->getStatusCode());
 }
 $enabled = $installed && $app->environment('local');
-if (str_contains($response->getContent(), 'Run the application seeder to create this account.') !== $enabled
+if (str_contains($response->getContent(), 'Account not found') !== $enabled
     || $app['router']->has('filament.smoke.quick-login') !== $enabled) {
     throw new RuntimeException('Unexpected quick login component state.');
 }
