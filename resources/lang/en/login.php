@@ -15,7 +15,6 @@ return [
     'denied' => 'No access to this panel',
     'no_tenants' => 'No available organizations',
     'roles_for' => 'Roles for :account',
-    'roles' => 'Roles',
     'unavailable' => 'Unavailable (:count)',
     'switch_to' => 'Switch',
     'active' => 'Current account',

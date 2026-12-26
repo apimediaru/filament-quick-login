@@ -15,7 +15,6 @@ return [
     'denied' => 'Нет доступа к панели',
     'no_tenants' => 'Нет доступных организаций',
     'roles_for' => 'Роли: :account',
-    'roles' => 'Роли',
     'unavailable' => 'Недоступные (:count)',
     'switch_to' => 'Переключиться',
     'active' => 'Текущий аккаунт',

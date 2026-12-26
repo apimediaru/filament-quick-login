@@ -1,6 +1,5 @@
-@if ($labels === [])
-    {{ $slot }}
-@else
+@if ($labels !== [])
+    @php($inline = $inline ?? false)
     <div class="fi-quick-login-role-details"
         x-data="{
             expanded: false,
@@ -9,8 +8,8 @@
             init() {
                 if ({{ count($labels) }} !== 1) return
                 this.observer = new ResizeObserver(() => {
+                    if (this.expanded) return
                     this.clipped = $refs.label.scrollWidth > $refs.label.clientWidth
-                    if (!this.clipped) this.expanded = false
                 })
                 this.observer.observe($refs.label)
             },
@@ -28,34 +27,26 @@
         x-on:focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) expanded = false"
         x-on:keydown.escape="dismiss($event)"
     >
-        <button type="button" class="fi-quick-login-role-toggle" x-ref="toggle"
-            @if (count($labels) === 1) x-bind:disabled="!clipped" @endif
-            aria-label="{{ __('filament-quick-login::login.roles_for', ['account' => $roleAccount]) }}"
-            x-bind:aria-controls="$id('fi-quick-login-role-list')"
-            @if (count($labels) > 1)
-                x-bind:aria-describedby="$id('fi-quick-login-role-summary') + ' ' + $id('fi-quick-login-role-count')"
-            @else
-                x-bind:aria-describedby="$id('fi-quick-login-role-summary')"
-            @endif
-            aria-expanded="false" x-bind:aria-expanded="expanded.toString()"
-            x-on:click="expanded = !expanded; if (expanded) $nextTick(() => $refs.list.scrollIntoView({ block: 'nearest' }))"
-        >
-            <span class="fi-quick-login-roles" x-ref="label" x-bind:id="$id('fi-quick-login-role-summary')">{{ $labels[0] }}</span>
-            @if (count($labels) > 1)
-                <span class="fi-quick-login-role-count" x-bind:id="$id('fi-quick-login-role-count')">+{{ count($labels) - 1 }}</span>
-            @endif
-        </button>
-        {{ $slot }}
-        <div class="fi-quick-login-role-content" x-ref="list" x-cloak x-show="expanded">
-            @if ($inline ?? false)
-                <strong aria-hidden="true">{{ __('filament-quick-login::login.roles') }}</strong>
-            @endif
-            <ul class="fi-quick-login-role-list" x-bind:id="$id('fi-quick-login-role-list')" tabindex="0"
+        @if ($inline)
+            <ul class="fi-quick-login-role-list" x-ref="list"
                 aria-label="{{ __('filament-quick-login::login.roles_for', ['account' => $roleAccount]) }}">
-                @foreach ($labels as $label)
-                    <li>{{ $label }}</li>
+                <li>
+                    @include('filament-quick-login::role-toggle')
+                </li>
+                @foreach (array_slice($labels, 1) as $label)
+                    <li x-cloak x-show="expanded">{{ $label }}</li>
                 @endforeach
             </ul>
-        </div>
+        @else
+            @include('filament-quick-login::role-toggle')
+            <div class="fi-quick-login-role-content" x-ref="list" x-cloak x-show="expanded">
+                <ul class="fi-quick-login-role-list" x-bind:id="$id('fi-quick-login-role-list')" tabindex="0"
+                    aria-label="{{ __('filament-quick-login::login.roles_for', ['account' => $roleAccount]) }}">
+                    @foreach ($labels as $label)
+                        <li>{{ $label }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
     </div>
 @endif

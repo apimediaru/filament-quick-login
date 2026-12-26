@@ -38,7 +38,8 @@ function accountSelection(TestResponse $page, string $identifier = 'alex@example
 
 function quickLoginRoleList(TestResponse $page, string $account): array
 {
-    $labels = quickLoginXPath($page)->query("//ul[@class='fi-quick-login-role-list' and @aria-label='Roles for $account']/li");
+    $list = "//ul[@class='fi-quick-login-role-list' and @aria-label='Roles for $account']";
+    $labels = quickLoginXPath($page)->query("$list/li[not(button)] | $list/li/button/span[@class='fi-quick-login-roles']");
 
     return array_map(fn (DOMNode $item): string => trim($item->textContent), iterator_to_array($labels));
 }
