@@ -27,17 +27,10 @@
 
 ## Установка
 
-Требуются PHP 8.3+, Laravel 13 и Filament 5. После регистрации пакета на Packagist выполните в каталоге приложения
+Требуются PHP 8.3+, Laravel 13 и Filament 5. Установите пакет в каталоге приложения. [Пакет на Packagist](https://packagist.org/packages/apimediaru/filament-quick-login)
 
 ```bash
-composer require --dev 'apimediaru/filament-quick-login:^0.1.1'
-```
-
-До регистрации на Packagist можно установить релиз напрямую с GitHub.
-
-```bash
-composer config repositories.quick-login git https://github.com/apimediaru/filament-quick-login.git
-composer require --dev 'apimediaru/filament-quick-login:^0.1.1'
+composer require --dev 'apimediaru/filament-quick-login:^0.2.0'
 ```
 
 > [!NOTE]
@@ -250,8 +243,6 @@ composer workbench:serve
 В отдельном сеансе откройте [нативную панель Workbench](http://127.0.0.1:8000/native/login). Найдите `ivan` в **Meridian (north-hub)** и **Meridian (south-hub)**. Проверьте `Manager +9` и `Dealer +1` до входа, выберите вторую компанию и переключитесь на первую через шапку. Обычный вход на этой панели работает по логину `ivan` и паролю `password`.
 
 ## Проверки
-
-Для MT 07 проверена локальная ревизия `acb9d1810dc36cfa44bdcf710d65847f1baa764b` на Filament 5.12.7. Примеры с `column` и `tenants()` относятся к этой ревизии.
 
 ```bash
 composer test

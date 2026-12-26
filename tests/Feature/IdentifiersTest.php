@@ -5,6 +5,7 @@ use ApiMedia\FilamentQuickLogin\Tests\Fixtures\UserWithoutEmail;
 use ApiMedia\FilamentQuickLogin\Workbench\DemoUsersSeeder;
 use ApiMedia\FilamentQuickLogin\Workbench\User;
 use Filament\Facades\Filament;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -103,6 +104,65 @@ it('honors provider query constraints at rendering and submission', function ():
         ->post('/other/quick-login', ['_token' => session()->token(), 'selection' => $choice])
         ->assertForbidden();
     $this->assertGuest('workbench');
+});
+
+it('intersects the configured identifier with alternative provider filters', function (): void {
+    Filament::getPanel('other')->getPlugin('quick-login')
+        ->users(['anna', 'dan', 'missing'], column: 'username');
+    Auth::guard('workbench')->getProvider()->withQuery(fn ($query) => $query
+        ->join('workbench_users as eligible', 'eligible.id', '=', 'workbench_users.id')
+        ->select('workbench_users.*')
+        ->where('eligible.username', 'alex')
+        ->orWhere('eligible.username', 'anna'));
+
+    $page = $this->get('/other/login')->assertOk()
+        ->assertSeeText('Anna Chen')
+        ->assertDontSeeText(['Alex Rivera', 'Dan Kim']);
+    $selection = accountSelection($page, 'anna');
+    expect($selection)->not->toBeEmpty()
+        ->and(accountSelection($page, 'missing'))->toBeEmpty()
+        ->and(accountSelection($page, 'dan'))->toBeEmpty();
+
+    $this->withCookie(config('session.cookie'), session()->getId())
+        ->post('/other/quick-login', ['_token' => session()->token(), 'selection' => $selection])
+        ->assertRedirect('/other');
+    $this->assertAuthenticatedAs(User::query()->where('username', 'anna')->sole(), 'workbench');
+});
+
+it('rechecks alternative provider filters before switching the current account', function (): void {
+    Filament::getPanel('other')->getPlugin('quick-login')->users(['anna'], column: 'username');
+    $alex = User::query()->where('username', 'alex')->sole();
+    $this->actingAs($alex, 'workbench');
+    $provider = Auth::guard('workbench')->getProvider();
+    $provider->withQuery(fn ($query) => $query->where('username', 'alex')->orWhere('username', 'anna'));
+
+    $selection = accountSelection($this->get('/other')->assertOk(), 'anna');
+    expect($selection)->not->toBeEmpty();
+    $sessionId = session()->getId();
+    $token = session()->token();
+
+    $provider->withQuery(fn ($query) => $query->where('username', 'alex')->orWhere('username', 'dan'));
+    $this->withCookie(config('session.cookie'), $sessionId)
+        ->post('/other/quick-login', ['_token' => $token, 'selection' => $selection])
+        ->assertForbidden();
+    $this->assertAuthenticatedAs($alex, 'workbench');
+    expect(session()->getId())->toBe($sessionId)->and(session()->token())->toBe($token);
+});
+
+it('keeps the identifier mandatory when a model scope clears other scopes', function (): void {
+    Filament::getPanel('other')->getPlugin('quick-login')->users(['alex', 'missing'], column: 'username');
+    $scopes = User::getAllGlobalScopes();
+    User::addGlobalScope('workbench-eligible-user', fn (Builder $query) => $query
+        ->withoutGlobalScopes()
+        ->where('username', 'alex'));
+
+    try {
+        $page = $this->get('/other/login')->assertOk();
+        expect(accountSelection($page, 'alex'))->not->toBeEmpty()
+            ->and(accountSelection($page, 'missing'))->toBeEmpty();
+    } finally {
+        User::setAllGlobalScopes($scopes);
+    }
 });
 
 it('refuses stale identifiers and columns without modifying the current session', function (string $change): void {

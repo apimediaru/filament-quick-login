@@ -19,6 +19,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\RedirectResponse;
@@ -551,9 +552,14 @@ final class QuickLoginPlugin implements Plugin
         ($provider->getQueryCallback())?->__invoke($query);
 
         return array_values($query
-            ->where($model->qualifyColumn($this->column), $identifier)
             ->limit(2)
             ->useWritePdo()
+            // Apply model scopes first so they cannot remove the mandatory identifier scope.
+            ->applyScopes()
+            ->withoutGlobalScopes()
+            // Eloquent groups preceding OR predicates when it applies this scope.
+            ->withGlobalScope(self::class, fn (Builder $builder) => $builder
+                ->where($model->qualifyColumn($this->column), $identifier))
             ->get()
             ->all());
     }

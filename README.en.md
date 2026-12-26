@@ -27,17 +27,10 @@ The top bar shows the current user's name, organization and roles. Switching acc
 
 ## Installation
 
-Requires PHP 8.3+, Laravel 13 and Filament 5. Once the package is listed on Packagist, run this command in your application directory.
+Requires PHP 8.3+, Laravel 13 and Filament 5. Install the package from your application directory. [Package on Packagist](https://packagist.org/packages/apimediaru/filament-quick-login)
 
 ```bash
-composer require --dev 'apimediaru/filament-quick-login:^0.1.1'
-```
-
-Before the package is listed on Packagist, install the release directly from GitHub.
-
-```bash
-composer config repositories.quick-login git https://github.com/apimediaru/filament-quick-login.git
-composer require --dev 'apimediaru/filament-quick-login:^0.1.1'
+composer require --dev 'apimediaru/filament-quick-login:^0.2.0'
 ```
 
 > [!NOTE]
@@ -252,8 +245,6 @@ To test SPA navigation and permissions, sign in as Alex Rivera, open **Alex-only
 In a separate session, open the [native Workbench panel](http://127.0.0.1:8000/native/login). Find `ivan` in **Meridian (north-hub)** and **Meridian (south-hub)**. Open `Manager +9` and `Dealer +1` before signing in, choose the second organization, then switch to the first in the top bar. For regular sign-in on this panel, use `ivan` and the password `password`.
 
 ## Checks
-
-MT 07 can use the local revision `acb9d1810dc36cfa44bdcf710d65847f1baa764b`, verified with Filament 5.12.7. The `column` and `tenants()` examples refer to this revision.
 
 ```bash
 composer test
