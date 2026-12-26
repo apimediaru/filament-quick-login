@@ -251,6 +251,8 @@ composer workbench:serve
 
 ## Проверки
 
+Для MT 07 проверена локальная ревизия `acb9d1810dc36cfa44bdcf710d65847f1baa764b` на Filament 5.12.7. Примеры с `column` и `tenants()` относятся к этой ревизии.
+
 ```bash
 composer test
 composer lint

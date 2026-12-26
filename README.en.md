@@ -253,6 +253,8 @@ In a separate session, open the [native Workbench panel](http://127.0.0.1:8000/n
 
 ## Checks
 
+MT 07 can use the local revision `acb9d1810dc36cfa44bdcf710d65847f1baa764b`, verified with Filament 5.12.7. The `column` and `tenants()` examples refer to this revision.
+
 ```bash
 composer test
 composer lint
