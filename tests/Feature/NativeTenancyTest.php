@@ -47,11 +47,11 @@ it('selects both same-named companies by exact identifier and preserves the acti
     $south = accountSelection($page, 'ivan', 'Meridian (south-hub)');
     expect($north)->not->toBeEmpty()->not->toBe($south)
         ->and($south)->not->toBeEmpty()
-        ->and(quickLoginRoleList($page, 'Ivan Petrov · Meridian (north-hub)'))->toBe([
+        ->and(quickLoginRoleList($page, 'Ivan Petrov · ivan · Meridian (north-hub)'))->toBe([
             'Manager', 'Reviewer', 'Coordinator', 'Analyst', 'Dispatcher', 'Supervisor', 'Operator', 'Auditor', 'Editor', 'Observer',
         ])
-        ->and(quickLoginRoleList($page, 'Ivan Petrov · Meridian (south-hub)'))->toHaveCount(2)
-        ->and(quickLoginRoleList($page, 'Anna Chen · Northwind'))->toBe([])
+        ->and(quickLoginRoleList($page, 'Ivan Petrov · ivan · Meridian (south-hub)'))->toHaveCount(2)
+        ->and(quickLoginRoleList($page, 'Anna Chen · anna · Northwind'))->toBe([])
         ->and(Filament::getTenant())->toBeNull();
 
     $this->withCookie(config('session.cookie'), session()->getId())
@@ -83,7 +83,7 @@ it('uses a global one-argument role callback for both companies and distinguishe
     $page = $this->get('/native/login')->assertOk();
     foreach (['Meridian (north-hub)', 'Meridian (south-hub)'] as $company) {
         expect(accountSelection($page, 'ivan', $company))->not->toBeEmpty()
-            ->and(quickLoginRoleList($page, 'Ivan Petrov · '.$company))->toBe(['Same role']);
+            ->and(quickLoginRoleList($page, 'Ivan Petrov · ivan · '.$company))->toBe(['Same role']);
     }
 
     $this->withCookie(config('session.cookie'), session()->getId())
@@ -144,7 +144,7 @@ it('requires HasTenants even when no configured user has been found yet', functi
     $this->withoutExceptionHandling()->get('/native/login');
 })->throws(ViewException::class, 'requires the user model to implement Filament HasTenants');
 
-it('renders a disabled row at zero eligible tenants without calling the required tenant role callback', function (): void {
+it('shows the unavailable reason at zero eligible tenants without calling the required tenant role callback', function (): void {
     $ivan = ivan();
     $ivan->organizations()->updateExistingPivot($ivan->getTenants(Filament::getPanel('native'))->modelKeys()[0], ['listed' => false]);
     $ivan->organizations()->updateExistingPivot($ivan->getTenants(Filament::getPanel('native'))->sole()->getKey(), ['allowed' => false]);

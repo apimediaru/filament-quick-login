@@ -1,4 +1,6 @@
-@if ($labels !== [])
+@if ($labels === [])
+    {{ $slot }}
+@else
     <div class="fi-quick-login-role-details"
         x-data="{
             expanded: false,
@@ -43,12 +45,17 @@
                 <span class="fi-quick-login-role-count" x-bind:id="$id('fi-quick-login-role-count')">+{{ count($labels) - 1 }}</span>
             @endif
         </button>
-        <ul class="fi-quick-login-role-list" x-ref="list" x-cloak x-show="expanded"
-            x-bind:id="$id('fi-quick-login-role-list')" tabindex="0"
-            aria-label="{{ __('filament-quick-login::login.roles_for', ['account' => $roleAccount]) }}">
-            @foreach ($labels as $label)
-                <li>{{ $label }}</li>
-            @endforeach
-        </ul>
+        {{ $slot }}
+        <div class="fi-quick-login-role-content" x-ref="list" x-cloak x-show="expanded">
+            @if ($inline ?? false)
+                <strong aria-hidden="true">{{ __('filament-quick-login::login.roles') }}</strong>
+            @endif
+            <ul class="fi-quick-login-role-list" x-bind:id="$id('fi-quick-login-role-list')" tabindex="0"
+                aria-label="{{ __('filament-quick-login::login.roles_for', ['account' => $roleAccount]) }}">
+                @foreach ($labels as $label)
+                    <li>{{ $label }}</li>
+                @endforeach
+            </ul>
+        </div>
     </div>
 @endif

@@ -19,7 +19,7 @@ Sign in as a test user in one click and switch accounts from the Filament top ba
 | ![Password login and a flat list of test accounts](docs/screenshots/simple.png) | ![Accounts grouped by Northwind and Contoso on the login page](docs/screenshots/grouped.png) |
 | ![Top bar switcher with the current account marked](docs/screenshots/simple-menu.png) | ![Selecting someone from another organization in the top bar](docs/screenshots/grouped-menu.png) |
 
-On desktop, the account list appears beside the password form. On mobile, open the **Quick login** tab. From an empty username, phone or email field, press **↓** to select the first available account or **↑** for the last. Use the arrow keys to move, **Enter** to sign in and **Esc** to dismiss the role list and then close the top bar switcher and return focus to its button.
+On desktop, the account list appears beside the password form. On mobile, open the **Quick login** tab. From an empty username, phone or email field, press **↓** to select the first available account or **↑** for the last. Use the arrow keys to move, **Enter** to sign in and **Esc** to dismiss the role list and then close the top bar switcher and return focus to its button. On desktop, keyboard hints appear when you navigate the list with the keyboard.
 
 When you sign in with a password, Filament handles the second factor. The account list and tabs disappear during the [verification step](docs/screenshots/mfa.png). **Quick login and account switching do not ask for a password or a second factor.** Use password login to test multi-factor authentication.
 
@@ -78,7 +78,7 @@ Use a session guard with an Eloquent provider and one column on the user model (
 | `tenant()` | A callback receiving the user and returning an organization or `null` | Group accounts by one organization each |
 | `tenants()` | No arguments | Choose a user and organization pair on a native Filament tenant panel |
 
-To share a list with your seeder, use `->users(fn (): array => config('dev.quick_login_emails', []))` and return an array of addresses from that setting. If a record is missing, the row shows “Account not found”. Duplicate database matches and a failed `FilamentUser::canAccessPanel()` check prevent sign-in.
+To share a list with your seeder, use `->users(fn (): array => config('dev.quick_login_emails', []))` and return an array of addresses from that setting. If a record is missing, the Unavailable section lists “Account not found” as the reason. The section opens automatically when there are no available options. Duplicate database matches and a failed `FilamentUser::canAccessPanel()` check prevent sign-in.
 
 In the examples below, replace the `QuickLoginPlugin::make()…` expression inside the same environment check. Place `use` imports at the top of the file.
 
@@ -97,7 +97,7 @@ Specify one real user column and supply strings as stored, including the plus si
 
 **`roles()` is optional.** It adds labels to the login list, account switcher and top bar. The `users()` method lists the accounts and your application controls access. Grouping by organization also works without roles.
 
-The sign-in page, top bar and switcher show the first label in the application's order. Use `+N` to open the full list. Click or tap a clipped single label to read it in full. On the sign-in form, use **Tab** to reach the role control. In the switcher, use **→** from the account row and **←** to return.
+The sign-in page, top bar and switcher show the first label in the application's order. Long names can wrap the first role and its compact `+N` count together. Use `+N` to show the full list beneath the account. Opening another role list closes the previous one. Click or tap a clipped single label to read it in full. On the sign-in form, use **Tab** to reach the role control. In the switcher, use **→** from the account row and **←** to return.
 
 ### No roles
 
@@ -185,8 +185,6 @@ QuickLoginPlugin::make()
 ```
 
 Return an object with a `getKey()` method returning an integer or string, and a display name. An Eloquent model works. Return `null` when the application cannot resolve an organization. The entry shows “No organization is available for this account.” Use `tenants()` to offer a choice of organizations. The plugin groups accounts by key and checks membership again before login. A stale selection returns HTTP 403 and preserves the session.
-
-Groups cycle through purple, teal, blue and coral in the order they first appear in `users()`. The group without an organization also takes a slot. Reordering groups can change a company's color.
 
 ### Choose an organization through Filament
 

@@ -34,7 +34,7 @@ it('keeps the plain switcher informative when it has no alternatives', function 
     expect($xpath->query("$panel//li[@aria-current='true' and @data-identifier='zoe@example.test']")->length)->toBe(1)
         ->and($xpath->query("$panel//button")->length)->toBe(0)
         ->and($xpath->query("$panel//p[normalize-space(.)='No other available accounts']")->length)->toBe(1)
-        ->and($xpath->query("$panel//small[normalize-space(.)='Account not found']")->length)->toBe(1)
+        ->and($xpath->query("$panel//details[@open]//small[normalize-space(.)='Account not found']")->length)->toBe(1)
         ->and($xpath->query("$panel//kbd")->length)->toBe(1);
 });
 

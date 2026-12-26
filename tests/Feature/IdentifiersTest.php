@@ -75,8 +75,8 @@ it('displays the identifier once when it is also the display name', function ():
     workbenchPlugin()->users(['alex'], column: 'username');
     $page = $this->get('/login')->assertOk();
     $xpath = quickLoginXPath($page);
-    expect($xpath->query('//button[@name="selection"]//strong')->length)->toBe(0)
-        ->and($xpath->evaluate('normalize-space(//button[@name="selection"]//span[@class="fi-quick-login-identifier"])'))->toBe('alex');
+    expect($xpath->query('//li[@data-identifier="alex"]/span[@class="fi-quick-login-identifier"]')->length)->toBe(0)
+        ->and($xpath->evaluate('normalize-space(//li[@data-identifier="alex"]/button[@name="selection"])'))->toBe('alex');
 });
 
 it('rejects expression and relationship columns', function (string $column): void {

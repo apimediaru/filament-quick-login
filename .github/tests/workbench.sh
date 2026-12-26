@@ -25,7 +25,7 @@ $document = new DOMDocument();
 $document->loadHTMLFile($argv[1], LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
 $xpath = new DOMXPath($document);
 $form = "//form[descendant::button[@name=\"selection\"]]";
-$account = "$form//div[h3[normalize-space(text())=\"Northwind\"]]//button[@name=\"selection\"][.//span[@class=\"fi-quick-login-identifier\" and normalize-space(.)=\"alex@example.test\"]]";
+$account = "$form//div[h3[normalize-space(.)=\"Northwind\"]]//li[@data-identifier=\"alex@example.test\"]/button[@name=\"selection\"]";
 if ($xpath->evaluate("count($account)") !== 1.0) {
     fwrite(STDERR, "Expected exactly one quick login button for Alex Rivera in Northwind.".PHP_EOL);
     exit(1);

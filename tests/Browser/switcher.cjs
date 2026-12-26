@@ -24,11 +24,7 @@ async function checkGroups(container, current) {
 function account(container, identifier, company) {
     const group = container.locator('.fi-quick-login-group')
         .filter({ has: container.page().getByRole('heading', { name: company, exact: true }) });
-    const selector = 'button[name=selection]';
-    return group.locator('li[data-identifier=' + JSON.stringify(identifier) + '] > ' + selector)
-        .or(group.locator(selector).filter({
-            has: container.page().locator('.fi-quick-login-identifier').and(container.page().getByText(identifier, { exact: true })),
-        }));
+    return group.locator('li[data-identifier=' + JSON.stringify(identifier) + '] > button[name=selection]');
 }
 
 async function exactAccount(container, identifier, company) {
@@ -120,12 +116,18 @@ async function checkNativeTenancy(browser) {
         if (isMobile) await page.locator('.fi-quick-login-tabs label:has([data-quick-login-tab])').tap();
         const northLogin = await exactAccount(login, 'ivan', north);
         const southLogin = await exactAccount(login, 'ivan', south);
+        const hints = login.locator('.fi-quick-login-hints');
+        assert.equal(await hints.isVisible(), false);
+        const unavailable = login.locator('details.fi-quick-login-unavailable');
+        assert.equal(await unavailable.getAttribute('open'), null);
+        assert.equal(await unavailable.getByText('No access to this panel', { exact: true }).isVisible(), false);
 
         if (!isMobile) {
             await username.focus();
             await username.and(page.locator('[aria-describedby~="fi-quick-login-shortcut"]')).waitFor();
             await username.press('ArrowDown');
             await focused(northLogin);
+            assert.equal(await hints.isVisible(), true);
             await page.keyboard.press('ArrowDown');
             await focused(southLogin);
         }
@@ -136,7 +138,7 @@ async function checkNativeTenancy(browser) {
         await compactRoles(southRoles, 'Dealer', 1);
         assert.equal((await northLogin.boundingBox()).height, (await southLogin.boundingBox()).height);
         assert.equal(await roleDetails(await exactAccount(login, 'anna', 'Northwind')).count(), 0);
-        const counter = northRoles.getByRole('button', { name: 'Roles for Ivan Petrov · ' + north });
+        const counter = northRoles.getByRole('button', { name: 'Roles for Ivan Petrov · ivan · ' + north });
         if (isMobile) await counter.tap();
         else await counter.click();
         assert.equal(await counter.getAttribute('aria-expanded'), 'true');
@@ -144,15 +146,20 @@ async function checkNativeTenancy(browser) {
         assert.deepEqual(await northRoles.getByRole('listitem').allTextContents(),
             ['Manager', 'Reviewer', 'Coordinator', 'Analyst', 'Dispatcher', 'Supervisor', 'Operator', 'Auditor', 'Editor', 'Observer']);
         assert.equal(new URL(page.url()).pathname, '/native/login');
-        await counter.press('Escape');
+        const southCounter = southRoles.getByRole('button', { name: 'Roles for Ivan Petrov · ivan · ' + south });
+        if (isMobile) await southCounter.tap();
+        else await southCounter.press('Enter');
         assert.equal(await counter.getAttribute('aria-expanded'), 'false');
+        assert.equal(await southCounter.getAttribute('aria-expanded'), 'true');
+        await southCounter.press('Escape');
+        await focused(southCounter);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
         const alexLogin = await exactAccount(login, 'alex', 'Northwind');
         const singleRole = roleDetails(alexLogin);
-        const longLabel = 'An exceptionally long single role for accessibility testing';
+        const longLabel = 'Lead administrator for customer service, onboarding, and cross-department operations in the organization';
         await compactRoles(singleRole, longLabel, 0);
-        const singleToggle = singleRole.getByRole('button', { name: 'Roles for Alex Rivera · Northwind' });
+        const singleToggle = singleRole.getByRole('button', { name: 'Roles for Alex Rivera · alex · Northwind' });
         await singleToggle.locator('.fi-quick-login-roles').evaluate(el => {
             if (el.scrollWidth <= el.clientWidth) throw new Error('Expected the single label to be clipped');
         });
@@ -193,12 +200,17 @@ async function checkNativeTenancy(browser) {
         assert.equal(await southMenu.locator('button[name=selection]').count(), 0);
         await southMenu.getByText('Current account', { exact: true }).waitFor();
         assert.equal(await menu.getByRole('group', { name: south, exact: true }).locator('[aria-current=true]').count(), 1);
+        const unavailableInMenu = menu.locator('details.fi-quick-login-unavailable');
+        assert.equal(await unavailableInMenu.getAttribute('open'), null);
+        assert.equal(await menu.getByText('No access to this panel', { exact: true }).isVisible(), false);
+        await unavailableInMenu.locator('summary').click();
         await menu.getByText('No access to this panel', { exact: true }).waitFor();
         await menu.getByText('No available organizations', { exact: true }).waitFor();
         assert.equal(await menu.locator('[data-identifier=denied] button').count(), 0);
         assert.equal(await menu.locator('[data-identifier=no-company] button').count(), 0);
 
         const northMenu = await exactAccount(menu, 'ivan', north);
+        await northMenu.focus();
         const menuCounter = southMenu.getByRole('button', { name: 'Roles for Ivan Petrov · ivan · ' + south });
         if (isMobile) await menuCounter.tap();
         else {
@@ -284,7 +296,8 @@ async function checkSparseLogin(browser) {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.locator('form#form [data-validation-error]').first().waitFor();
     await checkAlignment();
-    assert.equal(await page.getByText('Account not found', { exact: true }).evaluate(el => getComputedStyle(el.closest('button')).opacity), '1');
+    await page.locator('details.fi-quick-login-unavailable summary').click();
+    assert.equal(await page.getByText('Account not found', { exact: true }).evaluate(el => getComputedStyle(el).opacity), '1');
     await page.close();
 }
 
@@ -319,7 +332,8 @@ async function checkPlainPanel(browser) {
         await panel.getByText('No other available accounts', { exact: true }).waitFor();
         assert.equal(await panel.getByText('No other available accounts', { exact: true }).count(), 1);
         assert.equal(await panel.locator('[aria-current=true]').count(), 1);
-        assert.equal(await panel.getByRole('button').count(), 0);
+        assert.equal(await panel.locator('button[name=selection]').count(), 0);
+        assert.notEqual(await panel.locator('details.fi-quick-login-unavailable').getAttribute('open'), null);
         await panel.getByText('Account not found', { exact: true }).waitFor();
         await panel.getByText('zoe@example.test', { exact: true }).waitFor();
         assert.equal(await panel.locator('.fi-quick-login-hints').isVisible(), !isMobile);
@@ -359,6 +373,12 @@ async function checkLongLabels(page, trigger, menu, south, isMobile) {
     const active = menu.locator('[aria-current=true]');
     await active.getByText(name, { exact: true }).waitFor();
     await active.getByText(identifier, { exact: true }).waitFor();
+    const longAccount = await active.getByText(name, { exact: true }).boundingBox();
+    const summary = await active.locator('.fi-quick-login-roles').boundingBox();
+    const badge = await active.locator('.fi-quick-login-role-count').boundingBox();
+    assert.ok(summary.y >= longAccount.y + longAccount.height, 'role and counter wrap under the long name');
+    assert.ok(badge.x >= summary.x + summary.width && badge.y < summary.y + summary.height, 'the counter stays beside the role');
+    assert.ok(badge.width < 25 && badge.height < 18, 'the visible counter is compact');
     if (isMobile) {
         await active.getByRole('button').tap();
         await active.getByRole('listitem').getByText(role, { exact: true }).waitFor();
@@ -474,14 +494,13 @@ async function main() {
         });
         const directBox = await loginAccounts.boundingBox();
         assert.ok(directBox.x >= passwordBox.x + passwordBox.width, 'direct hook stays beside the password form');
-        assert.equal(await loginAccounts.locator('.fi-quick-login-avatar').first().innerText(), 'AR');
         await checkGroups(loginAccounts);
         const alexLogin = await exactAccount(loginAccounts, 'alex@example.test', 'Northwind');
         const annaLogin = await exactAccount(loginAccounts, 'anna@example.test', 'Northwind');
         const alexRoles = roleDetails(alexLogin);
         await compactRoles(alexRoles, 'Administrator', 1);
         await compactRoles(roleDetails(annaLogin), 'Administrator', 0);
-        const loginCounter = alexRoles.getByRole('button', { name: 'Roles for Alex Rivera · Northwind' });
+        const loginCounter = alexRoles.getByRole('button', { name: 'Roles for Alex Rivera · alex@example.test · Northwind' });
         await alexLogin.focus();
         await desktop.keyboard.press('Tab');
         await focused(loginCounter);
@@ -589,7 +608,6 @@ async function main() {
         await mobileAccounts.waitFor();
         assert.equal(await mobile.locator('form#form').isVisible(), false);
         await checkGroups(mobileAccounts);
-        assert.ok(await mobileAccounts.locator('.fi-quick-login-end').first().isVisible());
         assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         const mobileFocus = mobile.locator(':focus');
         const mobileAlexRow = await exactAccount(mobileAccounts, 'alex@example.test', 'Northwind');

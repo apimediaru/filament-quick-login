@@ -38,10 +38,11 @@
                     @endif
                 </span>
             </button>
-            @include('filament-quick-login::role-labels', ['labels' => $currentRoles, 'roleAccount' => $currentLabel])
+            @component('filament-quick-login::role-labels', ['labels' => $currentRoles, 'roleAccount' => $currentLabel])
+            @endcomponent
 
             <div class="fi-quick-login-panel" x-ref="panel" x-bind:id="$id('fi-quick-login-panel')"
-                x-cloak x-show="expanded" tabindex="-1" role="region" aria-labelledby="fi-quick-login-heading"
+                x-cloak x-show="expanded" tabindex="-1" role="region" aria-label="{{ __('filament-quick-login::login.switch') }}"
                 x-on:click.outside="if (!$refs.trigger.contains($event.target)) close()"
                 x-on:keydown.down.self.prevent="focusAccount(false)"
                 x-on:keydown.up.self.prevent="focusAccount(true)"

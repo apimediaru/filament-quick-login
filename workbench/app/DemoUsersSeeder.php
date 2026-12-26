@@ -59,7 +59,7 @@ final class DemoUsersSeeder extends Seeder
         $northwind?->update(['slug' => 'northwind']);
         if ($northwind !== null) {
             $alex->organizations()->updateExistingPivot($northwind->getKey(), [
-                'roles' => json_encode(['An exceptionally long single role for accessibility testing'], JSON_THROW_ON_ERROR),
+                'roles' => json_encode(['Lead administrator for customer service, onboarding, and cross-department operations in the organization'], JSON_THROW_ON_ERROR),
             ]);
         }
         $ivan = User::query()->firstOrCreate(['email' => 'ivan@example.test'], [

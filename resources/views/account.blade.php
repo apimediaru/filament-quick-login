@@ -15,18 +15,20 @@
     @else
         <strong class="fi-quick-login-account-label">{{ $label }}</strong>
     @endif
-    @include('filament-quick-login::role-labels', [
+    @component('filament-quick-login::role-labels', [
         'labels' => $account['roles'],
         'roleAccount' => implode(' · ', array_filter([$label, $distinctIdentifier ? $account['identifier'] : null, $group['name']], filled(...))),
+        'inline' => true,
     ])
-    @if ($distinctIdentifier)
-        <span class="fi-quick-login-identifier" id="{{ $identifierId }}">{{ $account['identifier'] }}</span>
-    @endif
+        @if ($distinctIdentifier)
+            <span class="fi-quick-login-identifier" id="{{ $identifierId }}">{{ $account['identifier'] }}</span>
+        @endif
+    @endcomponent
     @if ($account['current'])
         <x-heroicon-m-check class="fi-quick-login-end" aria-hidden="true" />
         <span class="fi-sr-only">{{ __('filament-quick-login::login.active') }}</span>
     @endif
     @if ($account['hint'] !== null)
-        <small class="fi-quick-login-unavailable">{{ $account['hint'] }}</small>
+        <small class="fi-quick-login-unavailable-reason">{{ $account['hint'] }}</small>
     @endif
 </li>

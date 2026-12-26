@@ -314,8 +314,27 @@ final class QuickLoginPlugin implements Plugin
             }
         }
 
+        $availableGroups = [];
+        $unavailableAccounts = [];
+        $hasChoices = false;
+        foreach ($groups as $key => $group) {
+            foreach ($group['accounts'] as $account) {
+                if ($account['hint'] !== null && ! $account['current']) {
+                    $unavailableAccounts[] = $account;
+
+                    continue;
+                }
+
+                $availableGroups[$key]['name'] = $group['name'];
+                $availableGroups[$key]['accounts'][] = $account;
+                $hasChoices = $hasChoices || $account['selection'] !== null;
+            }
+        }
+
         return view($switcher ? 'filament-quick-login::switcher' : 'filament-quick-login::login', [
-            'groups' => $groups,
+            'groups' => $availableGroups,
+            'unavailableAccounts' => $unavailableAccounts,
+            'hasChoices' => $hasChoices,
             'action' => $panel->route(self::ID),
             'currentLabel' => $currentName ?? $currentIdentifier,
             'currentIdentifier' => $currentName === null || $currentIdentifier === $currentName ? '' : $currentIdentifier,

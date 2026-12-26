@@ -66,7 +66,7 @@ it('labels actual role names from a Spatie-compatible model', function (
     Filament::getPanel('other')->getPlugin('quick-login')->users(['alex@example.test'])->roles($enum);
 
     $page = $this->get('/other/login')->assertOk()->assertDontSee('Unassigned role');
-    expect(quickLoginRoleList($page, 'Alex Rivera'))->toBe($labels);
+    expect(quickLoginRoleList($page, 'Alex Rivera · alex@example.test'))->toBe($labels);
 })->with([
     'backed enum including null label and unknown name' => [
         BackedWorkbenchRole::class, ['administrator', 'reviewer', 'legacy'], ['Panel administrator', 'reviewer', 'legacy'],
@@ -84,7 +84,7 @@ it('accepts a single role or a list from a callback without Spatie', function (
         return $roles;
     });
 
-    expect(quickLoginRoleList($this->get('/login')->assertOk(), 'Alex Rivera · Northwind'))->toBe($labels);
+    expect(quickLoginRoleList($this->get('/login')->assertOk(), 'Alex Rivera · alex@example.test · Northwind'))->toBe($labels);
 })->with([
     'single string' => ['Independent reviewer', ['Independent reviewer']],
     'single enum' => [BackedWorkbenchRole::Admin, ['Panel administrator']],
@@ -101,7 +101,7 @@ it('lists all roles per allowed account and keeps role data unchanged when loggi
     $before = User::query()->get()->map->getRawOriginal()->all();
     $page = $this->get('/login')->assertOk()
         ->assertDontSee('outside@example.test');
-    expect(quickLoginRoleList($page, 'Alex Rivera · Northwind'))->toBe(['Administrator', 'Reviewer']);
+    expect(quickLoginRoleList($page, 'Alex Rivera · alex@example.test · Northwind'))->toBe(['Administrator', 'Reviewer']);
     $alex = accountSelection($page);
     $anna = accountSelection($page, 'anna@example.test');
 
@@ -408,17 +408,18 @@ it('preserves the current session when a header selection is refused', function 
     expect(session()->getId())->toBe($sessionId)->and(session()->token())->toBe($token);
 })->with(['access revoked', 'email removed', 'user deleted', 'different panel', 'non-local', 'invalid query']);
 
-it('uses the panel language and shows initials and the active account', function (): void {
+it('uses the panel language and identifies the active account', function (): void {
     app()->setLocale('ru');
     $alex = User::query()->where('email', 'alex@example.test')->sole();
     $alex->update(['name' => 'Алексей Орлов']);
 
     $this->get('/login')->assertOk()
-        ->assertSeeText('Быстрый вход')->assertSeeText('Выбрать аккаунт')->assertSeeText('По паролю')->assertSeeText('АО')
+        ->assertSeeText('Быстрый вход')->assertSeeText('Выберите аккаунт для входа.')->assertSeeText('По паролю')->assertSeeText('Алексей Орлов')
         ->assertDontSee('aria-current="true"', false);
 
     $page = $this->actingAs($alex, 'workbench')->get('/')->assertOk()
-        ->assertSeeText('Сменить пользователя')->assertSeeText('Алексей Орлов');
+        ->assertSee('aria-label="Сменить пользователя"', false)
+        ->assertSeeText('Выбрать аккаунт')->assertSeeText('Алексей Орлов');
     $document = new DOMDocument;
     $document->loadHTML($page->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
     $active = (new DOMXPath($document))->query('//li[@aria-current="true" and not(.//button[@name="selection"])]');
@@ -505,21 +506,19 @@ it('rejects a blank Filament organization name even when the name attribute exis
     expect(accountSelection($page))->toBeEmpty();
 });
 
-it('cycles four group colors in the same order on login and in the switcher', function (): void {
+it('preserves the configured organization order on login and in the switcher', function (): void {
     $emails = ['eva@example.test', 'alex@example.test', 'anna@example.test', 'dan@example.test', 'zoe@example.test'];
     workbenchPlugin()->users($emails)->tenant(fn (User $user): User => $user);
 
-    $groups = [];
-    foreach ([0, 1, 2, 3, 0] as $index => $color) {
-        $groups[] = 'class="fi-quick-login-group" data-color="'.$color.'"';
-        $groups[] = $emails[$index];
+    foreach (['/login', '/'] as $path) {
+        if ($path === '/') {
+            $this->actingAs(User::query()->where('email', 'dan@example.test')->sole(), 'workbench');
+        }
+
+        $xpath = quickLoginXPath($this->get($path)->assertOk());
+        $rows = $xpath->query('//div[@class="fi-quick-login-group"]//li[@data-identifier]');
+        expect(array_map(fn (DOMElement $row) => $row->getAttribute('data-identifier'), iterator_to_array($rows)))->toBe($emails);
     }
-
-    $this->get('/login')->assertOk()->assertSeeInOrder($groups, false);
-
-    $this->actingAs(User::query()->where('email', 'dan@example.test')->sole(), 'workbench');
-    $this->get('/')->assertOk()
-        ->assertSeeInOrder($groups, false);
 });
 
 it('groups by organization key even when companies have the same name', function (): void {
@@ -543,7 +542,7 @@ it('groups by organization key even when companies have the same name', function
         ] as $index => [$name, $email]) {
             $group = $groups->item($index);
             expect($xpath->evaluate('normalize-space(./h3/text())', $group))->toBe($name)
-                ->and($xpath->evaluate('string(./h3/span)', $group))->toBe('3')
+                ->and($xpath->evaluate('count(.//li[@data-identifier])', $group))->toBe(3.0)
                 ->and($xpath->evaluate('count(.//button[@name="selection"])', $group))->toBe($path === '/' && $index === 1 ? 2.0 : 3.0)
                 ->and($group->textContent)->toContain($email);
         }
