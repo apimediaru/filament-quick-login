@@ -34,7 +34,6 @@ async function exactAccount(container, identifier, company) {
 }
 
 const roleDetails = row => row.locator('..').locator('.fi-quick-login-role-details');
-const headerRoles = page => page.locator('.fi-quick-login-control > .fi-quick-login-role-details');
 
 async function compactRoles(details, first, count) {
     assert.equal(await details.locator('.fi-quick-login-roles').innerText(), first);
@@ -55,11 +54,13 @@ function switchPanel(page) {
     return page.getByRole('region', { name: 'Switch account', exact: true });
 }
 
-async function checkMobileTrigger(trigger) {
-    assert.equal(await trigger.locator('.fi-quick-login-header-label').isVisible(), false);
+async function checkSquareTrigger(trigger) {
+    assert.equal((await trigger.textContent()).trim(), '');
     assert.ok(await trigger.locator('.fi-quick-login-swap').isVisible());
     const box = await trigger.boundingBox();
-    assert.ok(box.x >= 0 && box.x + box.width <= 320 && box.height >= 44 && box.height <= 64);
+    assert.equal(box.width, box.height);
+    assert.ok(box.width >= 44 && box.x >= 0 && box.x + box.width <= trigger.page().viewportSize().width);
+    assert.equal(await trigger.evaluate(el => getComputedStyle(el.closest('.fi-quick-login-switcher')).borderInlineStartWidth), '0px');
 }
 
 async function checkIdentifierField(browser) {
@@ -240,21 +241,7 @@ async function checkNativeTenancy(browser) {
         await page.waitForURL('**/native/south-hub');
         const trigger = switchTrigger(page);
         await trigger.waitFor();
-        const currentRoles = headerRoles(page);
-        if (!isMobile) {
-            assert.equal(await trigger.locator('strong').innerText(), 'Ivan Petrov');
-            await compactRoles(currentRoles, 'Dealer', 1);
-            await trigger.focus();
-            await page.keyboard.press('Tab');
-            const currentCounter = currentRoles.getByRole('button', { name: 'Roles for Ivan Petrov' });
-            await focused(currentCounter);
-            await currentCounter.press('Enter');
-            await currentRoles.getByText('An exceptionally long role label used to check wrapping on small screens').waitFor();
-            await currentCounter.press('Escape');
-            await focused(currentCounter);
-        } else {
-            await checkMobileTrigger(trigger);
-        }
+        await checkSquareTrigger(trigger);
 
         const menu = switchPanel(page);
         if (isMobile) await trigger.tap();
@@ -291,6 +278,8 @@ async function checkNativeTenancy(browser) {
             await menuCounter.press('Enter');
         }
         assert.equal(await menuCounter.getAttribute('aria-expanded'), 'true');
+        await compactRoles(southMenu, 'Dealer', 1);
+        await southMenu.getByText('An exceptionally long role label used to check wrapping on small screens').waitFor();
         await checkRolePopover(southMenu.locator('.fi-quick-login-role-details'));
         await menuCounter.press('Escape');
         assert.equal(await menuCounter.getAttribute('aria-expanded'), 'false');
@@ -306,7 +295,7 @@ async function checkNativeTenancy(browser) {
         await menu.waitFor();
         await (await exactAccount(menu, 'ivan', north)).click();
         await page.waitForURL('**/native/north-hub');
-        if (!isMobile) await compactRoles(headerRoles(page), 'Manager', 9);
+        await checkSquareTrigger(trigger);
         assert.equal(new URL(page.url()).search, '');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await trigger.click();
@@ -323,13 +312,7 @@ async function checkNativeTenancy(browser) {
         await page.waitForURL('**/native/northwind');
         const alexTrigger = switchTrigger(page);
         if (!isMobile) {
-            await alexTrigger.focus();
-            await page.keyboard.press('Tab');
-            const alexHeaderToggle = headerRoles(page).getByRole('button', { name: 'Roles for Alex Rivera' });
-            await focused(alexHeaderToggle);
-            await alexHeaderToggle.press('Enter');
-            assert.equal(await headerRoles(page).getByRole('listitem').innerText(), longLabel);
-            assert.equal(await menu.isVisible(), false);
+            await checkSquareTrigger(alexTrigger);
             await page.evaluate(() => { window.workbenchSpa = true; });
             await page.getByRole('link', { name: 'Alex-only dashboard' }).click();
             await page.waitForURL('**/native/northwind/alex-only');
@@ -424,17 +407,7 @@ async function checkLongLabels(page, trigger, menu, south, isMobile) {
     if (isMobile) await selection.tap();
     else await selection.click();
     await page.waitForURL('**/native/south-hub');
-    if (!isMobile) {
-        const primary = trigger.getByText(name, { exact: true });
-        assert.ok(await primary.evaluate(el => el.scrollWidth > el.clientWidth));
-        const roles = headerRoles(page);
-        assert.ok(await roles.locator('.fi-quick-login-roles').evaluate(el => el.scrollWidth > el.clientWidth));
-        assert.equal(await roles.locator('.fi-quick-login-role-count').innerText(), '+1');
-        assert.ok((await trigger.boundingBox()).height <= 48);
-        await roles.getByRole('button').click();
-        await roles.getByRole('listitem').getByText(role, { exact: true }).waitFor();
-        await roles.getByRole('button').press('Escape');
-    }
+    await checkSquareTrigger(trigger);
     if (isMobile) await trigger.tap();
     else await trigger.press('Enter');
     const active = menu.locator('[aria-current=true]');
@@ -488,28 +461,11 @@ async function checkHeaderLayout(browser) {
         const login = page.locator('.fi-quick-login');
         await (await exactAccount(login, 'alex@example.test', 'Northwind')).click();
         const trigger = switchTrigger(page);
-        const roles = headerRoles(page);
-        const roleToggle = roles.getByRole('button');
-        const counter = roles.locator('.fi-quick-login-role-count');
-        const summary = roles.locator('.fi-quick-login-roles');
         const search = page.getByRole('searchbox');
         const menu = switchPanel(page);
 
         await trigger.waitFor();
-        const name = await trigger.locator('strong').boundingBox();
-        const role = await summary.boundingBox();
-        assert.ok(Math.abs(name.x - role.x) < 1 && role.y >= name.y + name.height - 1,
-            'the top bar role is aligned below the name');
-        assert.ok(await roleToggle.evaluate(el => getComputedStyle(el).boxShadow === 'none'));
-        const originalRole = await summary.textContent();
-        // Stress the header sizing with the long label from the audit.
-        await summary.evaluate(label => {
-            label.textContent = 'Старший администратор по обработке обращений клиентов и взаимодействию с операционными отделами организации';
-        });
-        assert.ok(await summary.evaluate(label => label.scrollWidth > label.clientWidth), 'the long role is clipped');
-        assert.equal(await counter.innerText(), '+1');
-        const counterBox = await counter.boundingBox();
-        assert.ok(counterBox.x >= 0 && counterBox.x + counterBox.width <= 768, 'the role counter stays in the viewport');
+        await checkSquareTrigger(trigger);
         assert.ok(await search.evaluate(input => {
             const style = getComputedStyle(input);
             return input.clientWidth > parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
@@ -521,17 +477,9 @@ async function checkHeaderLayout(browser) {
         await menu.waitFor();
         const menuBox = await menu.boundingBox();
         assert.ok(menuBox.x >= 0 && menuBox.x + menuBox.width <= 768, 'the switcher stays in the viewport');
-        await roleToggle.click();
-        await roles.getByRole('listitem').getByText(originalRole, { exact: true }).waitFor();
-        await menu.waitFor({ state: 'hidden' });
-        await roleToggle.press('Escape');
-        await focused(roleToggle);
-
-        await roleToggle.press('Enter');
-        await roles.getByRole('list').waitFor();
+        await compactRoles(menu.locator('[aria-current=true]'), 'Administrator', 1);
         await trigger.click();
-        await menu.waitFor();
-        await roles.getByRole('list').waitFor({ state: 'hidden' });
+        await menu.waitFor({ state: 'hidden' });
     } finally {
         await page.close();
     }
@@ -617,8 +565,7 @@ async function main() {
         await alexLogin.press('Enter');
         const alex = switchTrigger(desktop);
         await alex.waitFor();
-        assert.equal(await alex.locator('strong').innerText(), 'Alex Rivera');
-        await compactRoles(headerRoles(desktop), 'Administrator', 1);
+        await checkSquareTrigger(alex);
 
         // Navigate through Filament SPA and verify the document was preserved.
         await desktop.evaluate(() => { window.workbenchSpa = true; });
@@ -666,7 +613,7 @@ async function main() {
         await desktop.goto(base + '/');
         const anna = switchTrigger(desktop);
         await anna.waitFor();
-        await compactRoles(headerRoles(desktop), 'Administrator', 0);
+        await checkSquareTrigger(anna);
         await Promise.all([
             desktop.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/livewire')),
             desktop.evaluate(() => window.Livewire.dispatch('refresh-topbar')),
@@ -676,6 +623,7 @@ async function main() {
         await draft.fill('belongs to Anna');
         const filteredUrl = desktop.url();
         await anna.click();
+        await compactRoles(header.locator('[aria-current=true]'), 'Administrator', 0);
         await Promise.all([
             desktop.waitForResponse(response => response.url() === filteredUrl && response.request().isNavigationRequest()),
             alexRow.click(),
@@ -728,7 +676,7 @@ async function main() {
 
         const zoe = switchTrigger(mobile);
         await zoe.waitFor();
-        await checkMobileTrigger(zoe);
+        await checkSquareTrigger(zoe);
         await zoe.tap();
         const mobileMenu = switchPanel(mobile);
         await mobileMenu.waitFor();
@@ -739,7 +687,7 @@ async function main() {
         await (await exactAccount(mobileMenu, 'alex@example.test', 'Northwind')).tap();
         const mobileAlex = switchTrigger(mobile);
         await mobileAlex.waitFor();
-        await checkMobileTrigger(mobileAlex);
+        await checkSquareTrigger(mobileAlex);
         const search = mobile.getByRole('searchbox');
         await search.fill('Northwind');
         await mobile.locator('.fi-global-search').getByText('Northwind', { exact: true }).waitFor();
@@ -755,7 +703,7 @@ async function main() {
         assert.ok(await mobileMenu.evaluate(el => el.scrollTop > 0), 'the mobile menu scrolls to the final account');
         await lastRow.tap();
         await zoe.waitFor();
-        await checkMobileTrigger(zoe);
+        await checkSquareTrigger(zoe);
 
         await checkNativeTenancy(browser);
         await checkPlainPanel(browser);

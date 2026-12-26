@@ -114,7 +114,7 @@ it('lists all roles per allowed account and keeps role data unchanged when loggi
         ->assertRedirect('/');
 
     $header = $this->get('/')->assertOk();
-    expect(quickLoginRoleList($header, 'Alex Rivera'))->toBe(['Administrator', 'Reviewer'])
+    expect(quickLoginRoleList($header, 'Alex Rivera'))->toBeEmpty()
         ->and(quickLoginRoleList($header, 'Alex Rivera · alex@example.test · Northwind'))->toBe(['Administrator', 'Reviewer']);
     expect(User::query()->get()->map->getRawOriginal()->all())->toBe($before);
 });

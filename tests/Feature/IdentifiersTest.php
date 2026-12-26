@@ -61,7 +61,7 @@ it('logs in and switches with only the configured identifier and a HasName model
 
     $this->withCookie(config('session.cookie'), session()->getId());
     $header = $this->get('/other')->assertOk()->assertSeeText('Boris South');
-    expect(quickLoginXPath($header)->evaluate('string(//*[@id="fi-quick-login-current-identifier"])'))->toBe($identifiers[0]);
+    expect(quickLoginXPath($header)->evaluate('string(//li[@aria-current="true"]/span[@class="fi-quick-login-identifier"])'))->toBe($identifiers[0]);
     $this->post('/other/quick-login', ['_token' => session()->token(), 'selection' => accountSelection($header, $identifiers[1])])
         ->assertRedirect('/other');
     $this->assertAuthenticatedAs(UserWithoutEmail::query()->findOrFail(2), 'workbench');

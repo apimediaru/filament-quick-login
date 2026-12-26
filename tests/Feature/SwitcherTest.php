@@ -8,18 +8,25 @@ beforeEach(function (): void {
     localWorkbench();
 });
 
-it('fits the current account and its role or identifier into two lines', function (string $name, array $roles, array $lines): void {
+it('keeps account details inside the switcher and only the icon on its trigger', function (string $name, array $roles, array $details): void {
     $account = User::query()->where('email', 'alex@example.test')->sole();
     $account->update(['name' => $name]);
     workbenchPlugin()->users([$account->email])->roles(fn () => $roles);
 
     $page = $this->actingAs($account, 'workbench')->get('/')->assertOk();
     $xpath = quickLoginXPath($page);
-    $linesInHeader = $xpath->query('//*[contains(@class, "fi-quick-login-header-label")]/* | //*[@class="fi-quick-login-control"]/*[@class="fi-quick-login-role-details"]//button/span');
-    expect(array_map(fn (DOMNode $node) => trim($node->textContent), iterator_to_array($linesInHeader)))->toBe($lines);
+    $trigger = '//button[@class="fi-quick-login-current"]';
+    $current = '//li[@aria-current="true"]';
+
+    expect($xpath->evaluate("normalize-space($trigger)"))->toBe('')
+        ->and($xpath->evaluate("string($trigger/@aria-label)"))->toBe('Switch account')
+        ->and($xpath->query("$trigger//*[local-name()='svg']")->length)->toBe(1)
+        ->and($xpath->query('//*[@class="fi-quick-login-control"]/*[@class="fi-quick-login-role-details"]')->length)->toBe(0);
+    $labels = $xpath->query("$current//strong[not(@aria-hidden)] | $current/span[@class='fi-quick-login-identifier'] | $current//button/span");
+    expect(array_map(fn (DOMNode $node) => trim($node->textContent), iterator_to_array($labels)))->toBe($details);
 })->with([
-    'name and role' => ['Alex Rivera', ['Administrator'], ['Alex Rivera', 'Administrator']],
-    'multiple roles' => ['Alex Rivera', ['Administrator', 'Reviewer', 'Coordinator'], ['Alex Rivera', 'Administrator', '+2']],
+    'name and role' => ['Alex Rivera', ['Administrator'], ['Alex Rivera', 'alex@example.test', 'Administrator']],
+    'multiple roles' => ['Alex Rivera', ['Administrator', 'Reviewer', 'Coordinator'], ['Alex Rivera', 'alex@example.test', 'Administrator', '+2']],
     'name and identifier' => ['Alex Rivera', [], ['Alex Rivera', 'alex@example.test']],
     'identifier and role' => ['', ['Administrator'], ['alex@example.test', 'Administrator']],
     'identifier only' => ['', [], ['alex@example.test']],

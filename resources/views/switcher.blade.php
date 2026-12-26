@@ -1,5 +1,5 @@
 <div class="fi-quick-login-switcher" wire:ignore>
-    @isset($currentLabel)
+    @isset($groups)
         <div class="fi-quick-login-control"
             x-data="{
                 expanded: false,
@@ -23,6 +23,7 @@
             x-id="['fi-quick-login-panel']"
         >
             <button type="button" class="fi-quick-login-current" x-ref="trigger"
+                title="{{ __('filament-quick-login::login.switch') }}"
                 aria-label="{{ __('filament-quick-login::login.switch') }}"
                 aria-expanded="false" x-bind:aria-expanded="expanded.toString()"
                 x-bind:aria-controls="$id('fi-quick-login-panel')"
@@ -31,15 +32,7 @@
                 x-on:keydown.up.prevent="focusAccount(true)"
             >
                 <x-heroicon-m-arrows-right-left class="fi-quick-login-swap" aria-hidden="true" />
-                <span class="fi-quick-login-header-label">
-                    <strong>{{ $currentLabel }}</strong>
-                    @if ($currentRoles === [] && $currentIdentifier !== '')
-                        <span id="fi-quick-login-current-identifier" class="fi-quick-login-identifier">{{ $currentIdentifier }}</span>
-                    @endif
-                </span>
             </button>
-            @component('filament-quick-login::role-labels', ['labels' => $currentRoles, 'roleAccount' => $currentLabel])
-            @endcomponent
 
             <div class="fi-quick-login-panel" x-ref="panel" x-bind:id="$id('fi-quick-login-panel')"
                 x-cloak x-show="expanded" tabindex="-1" role="region" aria-label="{{ __('filament-quick-login::login.switch') }}"

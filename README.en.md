@@ -23,7 +23,7 @@ On desktop, the account list appears beside the password form. On mobile, open t
 
 When you sign in with a password, Filament handles the second factor. The account list and tabs disappear during the [verification step](docs/screenshots/mfa.png). **Quick login and account switching do not ask for a password or a second factor.** Use password login to test multi-factor authentication.
 
-The separate **Switch account** button is registered through `TOPBAR_END`. The avatar opens Filament's native user menu, including any panel links added by the application. On desktop the button shows the name or identifier and the role. When there are no roles, a distinct identifier appears under the name. On mobile the button uses an icon and the open switcher shows the full account details.
+The separate **Switch account** button is registered through `TOPBAR_END`. The avatar opens Filament's native user menu, including any panel links added by the application. On desktop and mobile, the square button with two arrows opens the account list, which shows names, identifiers and roles.
 
 In `tenants()` mode, accounts are grouped by organization and roles belong to the selected pair. A highlight and check mark identify the current pair. You can still open its role list and select another organization for the same user. Unavailable entries show a reason. The switcher keeps the current account visible when there are no available alternatives.
 
@@ -95,9 +95,9 @@ Specify one real user column and supply strings as stored, including the plus si
 
 ## Role labels
 
-**`roles()` is optional.** It adds labels to the login list, account switcher and top bar. The `users()` method lists the accounts and your application controls access. Grouping by organization also works without roles.
+**`roles()` is optional.** It adds labels to the login list and account switcher. The `users()` method lists the accounts and your application controls access. Grouping by organization also works without roles.
 
-The sign-in page, top bar and switcher show the first label in the application's order. In both lists, the name and role pill share one line. Long names and roles truncate with an ellipsis. Select the pill with a chevron to see all roles in a popover above or below the account. The rows stay in place. Opening another role list closes the previous one. Click or tap a clipped single label to read it in full. On the sign-in form, use **Tab** to reach the role control. In the switcher, use **→** from the account row and **←** to return.
+The sign-in page and switcher show the first label in the application's order. In both lists, the name and role pill share one line. Long names and roles truncate with an ellipsis. Select the pill with a chevron to see all roles in a popover above or below the account. The rows stay in place. Opening another role list closes the previous one. Click or tap a clipped single label to read it in full. On the sign-in form, use **Tab** to reach the role control. In the switcher, use **→** from the account row and **←** to return.
 
 ### No roles
 
@@ -228,7 +228,7 @@ class Organization extends Model implements HasName
 }
 ```
 
-The login page and top bar display names as plain text. With `tenant()`, a blank organization name disables quick login for its users. With `tenants()`, the organization key replaces a blank name.
+The login page and switcher display names as plain text. With `tenant()`, a blank organization name disables quick login for its users. With `tenants()`, the organization key replaces a blank name.
 
 ## Workbench demo
 
@@ -240,7 +240,7 @@ composer workbench:build
 composer workbench:serve
 ```
 
-The build creates a local SQLite database with nine accounts in three organizations. On mobile, open **Quick login**. To use the password form, sign in with `alex@example.test` or `anna@example.test` and the password `password`. Use the Quick Login button to open the account list. Search for Northwind using the top bar search field. Use the avatar menu to open **Single-account panel**. As Zoe, you can check the current-account display and the empty state on a panel without organizations or roles.
+The build creates a local SQLite database with nine accounts in three organizations. On mobile, open **Quick login**. To use the password form, sign in with `alex@example.test` or `anna@example.test` and the password `password`. Use the button with two arrows to open the account list. Search for Northwind using the top bar search field. Use the avatar menu to open **Single-account panel**. As Zoe, you can check the current-account display and the empty state on a panel without organizations or roles.
 
 To test SPA navigation and permissions, sign in as Alex Rivera, open **Alex-only dashboard**, change **Status** and switch to Anna Chen. Filament returns 403 at the same URL. [Open Workbench](http://127.0.0.1:8000/login)
 

@@ -196,13 +196,9 @@ final class QuickLoginPlugin implements Plugin
         $listedPairs = [];
         $activeTenant = $this->selectsTenant ? Filament::getTenant() : null;
         $currentOrganization = $this->organization($currentUser);
-        $currentTenantForRoles = null;
 
         if ($activeTenant !== null) {
             $currentOrganization = $this->organizationDetails($activeTenant, useKeyForBlankName: true);
-            if ($currentUser instanceof Model && $this->canAccess($currentUser, $panel)) {
-                $currentTenantForRoles = $this->availableTenants($currentUser, $panel)[$currentOrganization['key'] ?? ''] ?? null;
-            }
         }
 
         foreach ($identifiers as $identifier) {
@@ -267,21 +263,23 @@ final class QuickLoginPlugin implements Plugin
         }
 
         $currentKey = serialize($currentOrganization['key'] ?? null);
-        $currentName = $this->accountName($currentUser);
-        $currentIdentifier = $currentUser instanceof Model ? $currentUser->getRawOriginal($this->column) : null;
-        $currentIdentifier = is_string($currentIdentifier) || is_int($currentIdentifier) ? (string) $currentIdentifier : '';
-        $currentRoles = $this->roleLabels($currentUser, $currentTenantForRoles);
 
         if ($switcher && ! in_array(true, array_column($groups[$currentKey]['accounts'] ?? [], 'current'), true)) {
+            $currentTenantForRoles = null;
+            if ($activeTenant !== null && $this->canAccess($currentUser, $panel)) {
+                $currentTenantForRoles = $this->availableTenants($currentUser, $panel)[$currentOrganization['key'] ?? ''] ?? null;
+            }
+
+            $currentIdentifier = $currentUser->getRawOriginal($this->column);
             $groups[$currentKey]['name'] ??= $currentOrganization['name'] ?? null;
             $groups[$currentKey]['tenant'] ??= $activeTenant;
             $groups[$currentKey]['accounts'] ??= [];
             array_unshift($groups[$currentKey]['accounts'], [
-                'identifier' => $currentIdentifier,
-                'name' => $currentName,
+                'identifier' => is_string($currentIdentifier) || is_int($currentIdentifier) ? (string) $currentIdentifier : '',
+                'name' => $this->accountName($currentUser),
                 'selection' => null,
                 'hint' => null,
-                'roles' => $currentRoles,
+                'roles' => $this->roleLabels($currentUser, $currentTenantForRoles),
                 'current' => true,
             ]);
         }
@@ -336,9 +334,6 @@ final class QuickLoginPlugin implements Plugin
             'unavailableAccounts' => $unavailableAccounts,
             'hasChoices' => $hasChoices,
             'action' => $panel->route(self::ID),
-            'currentLabel' => $currentName ?? $currentIdentifier,
-            'currentIdentifier' => $currentName === null || $currentIdentifier === $currentName ? '' : $currentIdentifier,
-            'currentRoles' => $currentRoles,
             'query' => $request->server('QUERY_STRING', ''),
         ]);
     }
