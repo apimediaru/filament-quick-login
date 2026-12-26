@@ -208,7 +208,7 @@ final class QuickLoginPlugin implements Plugin
         foreach ($identifiers as $identifier) {
             $matches = $this->findUsers($guard, $identifier);
             $user = count($matches) === 1 ? $matches[0] : null;
-            $name = $user === null ? null : Filament::getUserName($user);
+            $name = $this->accountName($user);
             $hint = match (true) {
                 count($matches) > 1 => __('filament-quick-login::login.duplicate'),
                 $user === null => __('filament-quick-login::login.missing'),
@@ -227,7 +227,7 @@ final class QuickLoginPlugin implements Plugin
                     $choices = [[null, null]];
                 }
             } elseif ($this->tenant !== null && $choices[0][0] === null && $hint === null) {
-                $hint = __('filament-quick-login::login.membership');
+                $hint = __('filament-quick-login::login.no_organization');
             }
 
             foreach ($choices as [$organization, $tenant]) {
@@ -242,7 +242,9 @@ final class QuickLoginPlugin implements Plugin
                     $listedPairs[$groupKey][$userKey] = true;
                 }
 
-                $selection = $user !== null && $hint === null
+                $current = $currentUser !== null && $user?->getAuthIdentifier() === $currentUser->getAuthIdentifier()
+                    && (! $this->selectsTenant || $key === ($currentOrganization['key'] ?? null));
+                $selection = $user !== null && $hint === null && ! $current
                     ? Crypt::encryptString(json_encode([
                         'panel' => $panel->getId(),
                         'guard' => $panel->getAuthGuard(),
@@ -257,8 +259,6 @@ final class QuickLoginPlugin implements Plugin
                     ], JSON_THROW_ON_ERROR))
                     : null;
                 $roles = $this->roleLabels($user, $tenant);
-                $current = $currentUser !== null && $user?->getAuthIdentifier() === $currentUser->getAuthIdentifier()
-                    && (! $this->selectsTenant || ($key !== null && $key === ($currentOrganization['key'] ?? null)));
 
                 $groups[$groupKey]['name'] ??= $organization['name'] ?? null;
                 $groups[$groupKey]['tenant'] ??= $tenant;
@@ -267,16 +267,31 @@ final class QuickLoginPlugin implements Plugin
         }
 
         $currentKey = serialize($currentOrganization['key'] ?? null);
-        $currentOrganizationSuffix = null;
+        $currentName = $this->accountName($currentUser);
+        $currentIdentifier = $currentUser instanceof Model ? $currentUser->getRawOriginal($this->column) : null;
+        $currentIdentifier = is_string($currentIdentifier) || is_int($currentIdentifier) ? (string) $currentIdentifier : '';
+        $currentRoles = $this->roleLabels($currentUser, $currentTenantForRoles);
+
+        if ($switcher && ! in_array(true, array_column($groups[$currentKey]['accounts'] ?? [], 'current'), true)) {
+            $groups[$currentKey]['name'] ??= $currentOrganization['name'] ?? null;
+            $groups[$currentKey]['tenant'] ??= $activeTenant;
+            $groups[$currentKey]['accounts'] ??= [];
+            array_unshift($groups[$currentKey]['accounts'], [
+                'identifier' => $currentIdentifier,
+                'name' => $currentName,
+                'selection' => null,
+                'hint' => null,
+                'roles' => $currentRoles,
+                'current' => true,
+            ]);
+        }
+
         if ($this->selectsTenant) {
             $tenantNames = [];
             foreach ($groups as $key => $group) {
                 if ($group['tenant'] !== null) {
                     $tenantNames[$group['name']][$key] = $group['tenant'];
                 }
-            }
-            if ($activeTenant !== null && $currentOrganization !== null) {
-                $tenantNames[$currentOrganization['name']][$currentKey] = $activeTenant;
             }
             foreach ($tenantNames as $name => $tenants) {
                 if (count($tenants) < 2) {
@@ -295,28 +310,29 @@ final class QuickLoginPlugin implements Plugin
                     if (isset($groups[$key])) {
                         $groups[$key]['name'] = $name.' '.$suffix;
                     }
-                    if ($key === $currentKey) {
-                        $currentOrganizationSuffix = $suffix;
-                    }
                 }
             }
         }
 
-        $currentName = $currentUser === null ? null : Filament::getUserName($currentUser);
-        $currentIdentifier = $currentUser instanceof Model ? $currentUser->getRawOriginal($this->column) : null;
-        $currentIdentifier = is_string($currentIdentifier) || is_int($currentIdentifier) ? (string) $currentIdentifier : null;
-
         return view($switcher ? 'filament-quick-login::switcher' : 'filament-quick-login::login', [
             'groups' => $groups,
             'action' => $panel->route(self::ID),
-            'currentName' => $currentName,
-            'currentIdentifier' => $currentIdentifier === $currentName || $currentIdentifier === '' ? null : $currentIdentifier,
-            'currentOrganization' => $currentOrganization['name'] ?? null,
-            'currentOrganizationSuffix' => $currentOrganizationSuffix,
-            'currentGroup' => array_search($currentKey, array_keys($groups), true) ?: 0,
-            'currentRoles' => $this->roleLabels($currentUser, $currentTenantForRoles),
+            'currentLabel' => $currentName ?? $currentIdentifier,
+            'currentIdentifier' => $currentName === null || $currentIdentifier === $currentName ? '' : $currentIdentifier,
+            'currentRoles' => $currentRoles,
             'query' => $request->server('QUERY_STRING', ''),
         ]);
+    }
+
+    private function accountName(?Authenticatable $user): ?string
+    {
+        if (! $user instanceof Model || (! $user instanceof HasName && blank($user->getAttributeValue('name')))) {
+            return null;
+        }
+
+        $name = Filament::getUserName($user);
+
+        return filled($name) ? $name : null;
     }
 
     /** @return array<int|string, Model> */

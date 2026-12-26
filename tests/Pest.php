@@ -30,7 +30,7 @@ function accountSelection(TestResponse $page, string $identifier = 'alex@example
 {
     $xpath = quickLoginXPath($page);
     $scope = $company === null ? '' : "//div[h3[normalize-space(text())='$company']]";
-    $buttons = $xpath->query("$scope//button[@name='selection'][.//span[@class='fi-quick-login-identifier' and normalize-space(.)='$identifier']]");
+    $buttons = $xpath->query("$scope//button[@name='selection'][.//span[@class='fi-quick-login-identifier' and normalize-space(.)='$identifier'] or parent::li[@data-identifier='$identifier']]");
     expect($buttons->length)->toBeLessThanOrEqual(1);
 
     return $buttons->item(0)?->getAttribute('value') ?? '';

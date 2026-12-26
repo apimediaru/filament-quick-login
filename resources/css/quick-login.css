@@ -1,7 +1,7 @@
 .fi-simple-page-content:has(.fi-quick-login), .fi-quick-login-switcher {
     --ql-ink: var(--gray-950);
     --ql-muted: var(--gray-600);
-    --ql-paper: #fff;
+    --ql-paper: var(--color-white, #fff);
     --ql-line: var(--gray-200);
     --ql-soft: color-mix(in srgb, var(--ql-ink) 6%, transparent);
     --ql-focus: var(--primary-600);
@@ -16,10 +16,10 @@
 }
 
 /* Keep group markers distinct even when the panel reuses a color for several actions. */
-:is(.fi-quick-login-current, .fi-quick-login-group)[data-color="0"] { --ql-accent: #8962df; }
-:is(.fi-quick-login-current, .fi-quick-login-group)[data-color="1"] { --ql-accent: #00a48d; }
-:is(.fi-quick-login-current, .fi-quick-login-group)[data-color="2"] { --ql-accent: #3886ee; }
-:is(.fi-quick-login-current, .fi-quick-login-group)[data-color="3"] { --ql-accent: #dc7050; }
+.fi-quick-login-group[data-color="0"] { --ql-accent: #8962df; }
+.fi-quick-login-group[data-color="1"] { --ql-accent: #00a48d; }
+.fi-quick-login-group[data-color="2"] { --ql-accent: #3886ee; }
+.fi-quick-login-group[data-color="3"] { --ql-accent: #dc7050; }
 
 .fi-quick-login-card { min-width: 0; font-size: .875rem; line-height: 1.4; }
 .fi-quick-login-card h2 { font-size: 1.125rem; font-weight: 650; letter-spacing: -.025em; margin-bottom: 1.125rem; }
@@ -55,8 +55,9 @@
     color: var(--ql-ink);
 }
 .fi-quick-login-row { width: 100%; min-height: 3.5rem; }
-.fi-quick-login-row:disabled { opacity: .65; cursor: not-allowed; }
-.fi-quick-login-row:enabled:is(:hover, :focus-visible), .fi-quick-login-current:hover {
+.fi-quick-login-row:disabled { cursor: not-allowed; }
+.fi-quick-login-row:disabled :is(.fi-quick-login-avatar, strong, .fi-quick-login-identifier) { opacity: .65; }
+.fi-quick-login-row:enabled:is(:hover, :focus-visible) {
     background: color-mix(in srgb, var(--ql-accent) 10%, transparent);
 }
 :is(.fi-quick-login-row, .fi-quick-login-current):focus-visible {
@@ -77,7 +78,7 @@
 }
 .fi-quick-login-identity { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .fi-quick-login-identity strong { display: block; font-size: .875rem; font-weight: 600; letter-spacing: -.012em; }
-.fi-quick-login-identifier, .fi-quick-login-current-organization, .fi-quick-login-roles, .fi-quick-login-identity small {
+.fi-quick-login-identifier, .fi-quick-login-roles, .fi-quick-login-identity small {
     color: var(--ql-muted);
     font-size: .75rem;
     font-weight: 400;
@@ -137,7 +138,6 @@
 .fi-quick-login-role-list li + li { margin-top: .25rem; }
 .fi-quick-login-end { flex: none; width: 1rem; color: var(--ql-muted); }
 .fi-quick-login-row:enabled:is(:hover, :focus-visible) .fi-quick-login-end { color: var(--ql-focus); }
-.fi-quick-login-row[aria-current] .fi-quick-login-end { color: var(--ql-accent); }
 
 .fi-quick-login-hints {
     display: flex;
@@ -159,81 +159,174 @@
     border-radius: .3rem;
 }
 
-.fi-quick-login-switcher .fi-dropdown-panel {
-    width: min(26rem, calc(100vw - 2rem));
-    max-height: 75dvh;
-    padding: 1rem 1.25rem;
-    background: var(--ql-paper);
-    border-radius: .875rem;
-}
-.fi-quick-login-switcher {
-    position: relative;
-    display: flex;
-    align-items: center;
-    min-width: 0;
+.fi-quick-login-switcher:not(:empty) {
+    flex: none;
+    border-inline-start: 1px solid var(--ql-line);
+    padding-inline-start: .5rem;
     margin-inline-start: .5rem;
 }
-.fi-quick-login-switcher > .fi-dropdown { min-width: 0; }
-.fi-quick-login-switcher > .fi-quick-login-role-details { width: min(22vw, 9rem); }
-.fi-quick-login-switcher > .fi-quick-login-role-details .fi-quick-login-role-toggle { width: 100%; }
-.fi-quick-login-switcher > .fi-quick-login-role-details .fi-quick-login-role-list {
-    position: absolute;
-    z-index: 20;
-    inset-block-start: 100%;
-    inset-inline-end: 0;
-    width: min(18rem, 90vw);
-    max-height: 65dvh;
-    overflow-y: auto;
-    margin-inline: 0;
-    box-shadow: 0 6px 20px #0002;
+.fi-quick-login-control {
+    position: relative;
+    display: grid;
+    inline-size: max-content;
+    border-radius: var(--radius-lg, .5rem);
+    background: var(--ql-soft);
 }
-.fi-quick-login-current { padding-block: .25rem; line-height: 1.4; }
-.fi-quick-login-current .fi-quick-login-swap { display: none; }
-.fi-quick-login-current-organization {
-    display: flex;
-    align-items: center;
-    gap: .25rem;
+.fi-quick-login-current {
+    grid-area: 1 / 1;
+    gap: .5rem;
+    min-height: 2.75rem;
+    padding: .25rem .5rem;
+    border-radius: inherit;
+    line-height: 1.25;
 }
-.fi-quick-login-organization-name, .fi-quick-login-organization-suffix {
+.fi-quick-login-current:is(:hover, [aria-expanded="true"]) {
+    background: var(--ql-soft);
+}
+.fi-quick-login-swap {
+    flex: none;
+    width: 1.25rem;
+    color: var(--ql-muted);
+}
+.fi-quick-login-header-label {
+    display: grid;
+    max-width: min(15rem, 21vw);
+}
+.fi-quick-login-header-label > * {
+    font-size: .8125rem;
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.fi-quick-login-organization-suffix {
-    flex: none;
-    max-width: 75%;
+.fi-quick-login-header-label > strong { font-weight: 600; }
+.fi-quick-login-control:has(> .fi-quick-login-role-details) .fi-quick-login-header-label {
+    padding-block-end: 1.125rem;
+    width: max-content;
+    min-width: min(7rem, 21vw);
 }
-.fi-quick-login-current-organization::before {
+.fi-quick-login-control > .fi-quick-login-role-details {
+    display: contents;
+}
+.fi-quick-login-control > .fi-quick-login-role-details .fi-quick-login-role-toggle {
+    grid-area: 1 / 1;
+    align-self: end;
+    justify-self: start;
+    z-index: 1;
+    max-width: calc(100% - 2.75rem);
+    margin-inline-start: 2.125rem;
+    margin-block-end: .125rem;
+    padding-inline: 0 .25rem;
+    min-height: 1.125rem;
+    height: 1.125rem;
+}
+.fi-quick-login-control .fi-quick-login-role-count { line-height: 1; }
+.fi-quick-login-control > .fi-quick-login-role-details .fi-quick-login-role-list {
+    position: absolute;
+    z-index: 21;
+    inset-block-start: calc(100% + .5rem);
+    inset-inline-end: 0;
+    width: min(18rem, calc(100vw - 2rem));
+    max-height: 65dvh;
+    overflow-y: auto;
+    margin: 0;
+    box-shadow: 0 6px 20px #0002;
+}
+.fi-quick-login-panel {
+    position: absolute;
+    z-index: 20;
+    inset-block-start: calc(100% + .5rem);
+    inset-inline-end: 0;
+    width: min(26rem, calc(100vw - 2rem));
+    max-height: min(75dvh, calc(100dvh - 5rem));
+    overflow: auto;
+    padding: 1rem 1.125rem;
+    border-radius: var(--radius-xl, .75rem);
+    background: var(--ql-paper);
+    border: 1px solid var(--ql-line);
+    box-shadow: 0 8px 24px #0002;
+}
+.fi-quick-login-panel .fi-quick-login-hints { flex-wrap: wrap; }
+.fi-quick-login-panel:focus-visible {
+    outline: 2px solid var(--ql-focus);
+}
+.fi-quick-login-panel .fi-quick-login-account {
+    grid-template-columns: fit-content(58%) minmax(0, 1fr);
+    gap: .125rem .5rem;
+    align-items: start;
+    min-height: 2.75rem;
+    padding: .375rem 1.875rem .375rem .625rem;
+    border-radius: var(--radius-lg, .5rem);
+    overflow-wrap: anywhere;
+}
+.fi-quick-login-panel .fi-quick-login-role-details { display: contents; }
+.fi-quick-login-panel .fi-quick-login-account:not(:has(.fi-quick-login-role-details)) {
+    grid-template-columns: minmax(0, 1fr);
+}
+.fi-quick-login-panel .fi-quick-login-row,
+.fi-quick-login-panel .fi-quick-login-account-label {
+    grid-area: 1 / 1;
+    display: block;
+    font-weight: 600;
+    min-height: 0;
+    padding: 0;
+    background: none;
+}
+.fi-quick-login-panel .fi-quick-login-row::after {
     content: "";
-    display: inline-block;
-    vertical-align: .1em;
-    width: .45rem;
-    height: .45rem;
-    flex: none;
-    border-radius: 50%;
-    background: var(--ql-accent);
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
 }
-.fi-quick-login-current > svg { width: 1rem; color: var(--ql-muted); }
-.fi-quick-login-current .fi-quick-login-identity { max-width: min(17rem, 22vw); }
-.fi-quick-login-current .fi-quick-login-identity,
-.fi-quick-login-current :is(strong, .fi-quick-login-identifier) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
+.fi-quick-login-panel .fi-quick-login-account:has(.fi-quick-login-row:hover) {
+    background: var(--ql-soft);
+}
+.fi-quick-login-panel .fi-quick-login-row:focus-visible { outline: none; }
+.fi-quick-login-panel .fi-quick-login-row:focus-visible::after {
+    outline: 2px solid var(--ql-focus);
+    outline-offset: -2px;
+}
+.fi-quick-login-panel .fi-quick-login-role-toggle {
+    grid-area: 1 / 2;
+    justify-self: start;
+    max-width: 100%;
+    min-height: 1.75rem;
+    padding-inline: 0 .25rem;
+    z-index: 1;
+}
+.fi-quick-login-panel .fi-quick-login-role-toggle:disabled { pointer-events: none; }
+.fi-quick-login-panel .fi-quick-login-role-list {
+    grid-area: 4 / 1 / auto / -1;
+    z-index: 1;
+    margin: .25rem 0;
+}
+.fi-quick-login-panel .fi-quick-login-identifier { grid-area: 2 / 1 / auto / -1; }
+.fi-quick-login-panel .fi-quick-login-unavailable {
+    grid-area: 3 / 1 / auto / -1;
+    color: var(--ql-muted);
+}
+.fi-quick-login-panel .fi-quick-login-account[aria-current] {
+    background: color-mix(in srgb, var(--ql-focus) 12%, transparent);
+}
+.fi-quick-login-panel .fi-quick-login-end {
+    position: absolute;
+    inset-inline-end: .625rem;
+    inset-block-start: .625rem;
+    color: var(--ql-focus);
+}
+.fi-quick-login-empty {
+    margin-top: .75rem;
+    color: var(--ql-muted);
+}
 @media (max-width: 47.999rem) {
-    .fi-quick-login-hints, .fi-quick-login-current .fi-quick-login-chevron { display: none; }
-    .fi-quick-login-switcher { flex-shrink: 0; }
+    .fi-quick-login-hints,
+    .fi-quick-login-header-label,
+    .fi-quick-login-control > .fi-quick-login-role-details :is(.fi-quick-login-role-toggle, .fi-quick-login-role-list) {
+        display: none;
+    }
     .fi-topbar-end:has(~ .fi-quick-login-switcher) { min-width: 0; gap: .5rem; }
     .fi-topbar-end:has(~ .fi-quick-login-switcher) .fi-user-menu { flex-shrink: 0; }
-    .fi-quick-login-current {
-        max-width: 100%;
-        padding: .25rem .375rem;
-        gap: .375rem;
-        line-height: 1.3;
-        background: var(--ql-soft);
-    }
-    .fi-quick-login-current .fi-quick-login-swap { display: block; flex: none; }
-    .fi-topbar-end:has(.fi-global-search) ~ .fi-quick-login-switcher .fi-quick-login-swap { display: none; }
-    .fi-quick-login-current .fi-quick-login-identity { max-width: min(37vw, 14rem); }
-    .fi-quick-login-current .fi-quick-login-current-organization { font-size: .6875rem; }
-    .fi-quick-login-switcher .fi-dropdown-panel { padding: .875rem; }
+    .fi-quick-login-current { justify-content: center; min-width: 2.75rem; }
+    .fi-quick-login-panel { padding: .875rem; }
     .fi-quick-login-row { gap: .45rem; }
     .fi-quick-login-identity strong { font-size: .8125rem; }
     .fi-quick-login-avatar { width: 1.875rem; height: 1.875rem; }
@@ -252,25 +345,28 @@
 
 .fi-simple-page-content:has(.fi-quick-login):has(form#form) {
     --ql-gutter: clamp(1.5rem, 4vw, 3rem);
+    --ql-top: 2rem;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: 1fr auto auto 1fr;
+    grid-template-rows: auto 1fr;
+    align-items: start;
     gap: 0;
 
     > .fi-sc { display: contents; }
     > .fi-simple-header {
-        grid-area: 2 / 1;
-        padding: 3rem var(--ql-gutter) 0;
+        grid-area: 1 / 1;
+        padding: var(--ql-top) var(--ql-gutter) 0;
         overflow-wrap: anywhere;
     }
     > .fi-sc > .fi-grid-col:has(form#form) {
-        grid-area: 3 / 1;
+        grid-area: 2 / 1;
         padding: 1.5rem var(--ql-gutter) 3rem;
     }
     .fi-quick-login {
         grid-area: 1 / 2 / -1 / 3;
-        align-content: center;
+        align-content: start;
+        align-self: stretch;
         border-inline-start: 1px solid var(--ql-line);
-        padding: 2rem min(var(--ql-gutter), 2.25rem);
+        padding: var(--ql-top) min(var(--ql-gutter), 2.25rem) 2rem;
         min-width: 0;
     }
     .fi-quick-login-hints { justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
@@ -303,7 +399,8 @@
 
 @media (min-width: 48rem) and (max-height: 38rem) {
     .fi-simple-page-content:has(.fi-quick-login):has(form#form) {
-        .fi-quick-login { padding-block: 1.25rem; }
+        --ql-top: 1.25rem;
+        .fi-quick-login { padding-block-end: 1.25rem; }
         .fi-quick-login-card h2 { margin-bottom: 1rem; }
         .fi-quick-login-groups { max-height: max(20rem, 100dvh - 11.5rem); }
         .fi-quick-login-hints { margin-top: .5rem; padding-top: .625rem; }

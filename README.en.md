@@ -19,18 +19,22 @@ Sign in as a test user in one click and switch accounts from the Filament top ba
 | ![Password login and a flat list of test accounts](docs/screenshots/simple.png) | ![Accounts grouped by Northwind and Contoso on the login page](docs/screenshots/grouped.png) |
 | ![Top bar switcher with the current account marked](docs/screenshots/simple-menu.png) | ![Selecting someone from another organization in the top bar](docs/screenshots/grouped-menu.png) |
 
-On desktop, the account list appears beside the password form. On mobile, open the **Quick login** tab. From an empty username, phone or email field, press **↓** to select the first available account or **↑** for the last. Use the arrow keys to move, **Enter** to sign in and **Esc** to dismiss the role list and then the top bar menu.
+On desktop, the account list appears beside the password form. On mobile, open the **Quick login** tab. From an empty username, phone or email field, press **↓** to select the first available account or **↑** for the last. Use the arrow keys to move, **Enter** to sign in and **Esc** to dismiss the role list and then close the top bar switcher and return focus to its button.
 
 When you sign in with a password, Filament handles the second factor. The account list and tabs disappear during the [verification step](docs/screenshots/mfa.png). **Quick login and account switching do not ask for a password or a second factor.** Use password login to test multi-factor authentication.
 
-The top bar shows the current user's name, organization and roles. Switching accounts clears the password confirmation. In regular mode it reloads the current URL, including filters in the query string. In `tenants()` mode it opens the selected organization’s start URL. Unsaved form data is lost. If the new user cannot access the page, the application may return 403 or 404.
+The separate **Switch account** button is registered through `TOPBAR_END`. The avatar opens Filament's native user menu, including any panel links added by the application. On desktop the button shows the name or identifier and the role. When there are no roles, a distinct identifier appears under the name. On mobile the button uses an icon and the open switcher shows the full account details.
+
+In `tenants()` mode, accounts are grouped by organization and roles belong to the selected pair. A highlight and check mark identify the current pair. You can still open its role list and select another organization for the same user. Unavailable entries show a reason. The switcher keeps the current account visible when there are no available alternatives.
+
+Switching accounts clears the password confirmation. In regular mode it reloads the current URL, including filters in the query string. In `tenants()` mode it opens the selected organization's start URL. Unsaved form data is lost. If the new user cannot access the page, the application may return 403 or 404.
 
 ## Installation
 
 Requires PHP 8.3+, Laravel 13 and Filament 5. Install the package from your application directory. [Package on Packagist](https://packagist.org/packages/apimediaru/filament-quick-login)
 
 ```bash
-composer require --dev 'apimediaru/filament-quick-login:^0.2.0'
+composer require --dev 'apimediaru/filament-quick-login:^0.3.0'
 ```
 
 > [!NOTE]
@@ -180,7 +184,7 @@ QuickLoginPlugin::make()
     ->tenant(fn (User $user) => $user->currentOrganization());
 ```
 
-Return an object with a `getKey()` method returning an integer or string, and a display name. An Eloquent model works. Return `null` when you cannot determine a single organization. This disables quick login for the account. The plugin groups accounts by key and checks membership again before login. A stale selection returns HTTP 403 and preserves the session.
+Return an object with a `getKey()` method returning an integer or string, and a display name. An Eloquent model works. Return `null` when the application cannot resolve an organization. The entry shows “No organization is available for this account.” Use `tenants()` to offer a choice of organizations. The plugin groups accounts by key and checks membership again before login. A stale selection returns HTTP 403 and preserves the session.
 
 Groups cycle through purple, teal, blue and coral in the order they first appear in `users()`. The group without an organization also takes a slot. Reordering groups can change a company's color.
 
@@ -238,7 +242,7 @@ composer workbench:build
 composer workbench:serve
 ```
 
-The build creates a local SQLite database with nine accounts in three organizations. On mobile, open **Quick login**. To use the password form, sign in with `alex@example.test` or `anna@example.test` and the password `password`. Use the top bar button to open the account list.
+The build creates a local SQLite database with nine accounts in three organizations. On mobile, open **Quick login**. To use the password form, sign in with `alex@example.test` or `anna@example.test` and the password `password`. Use the Quick Login button to open the account list. Search for Northwind using the top bar search field. Use the avatar menu to open **Single-account panel**. As Zoe, you can check the current-account display and the empty state on a panel without organizations or roles.
 
 To test SPA navigation and permissions, sign in as Alex Rivera, open **Alex-only dashboard**, change **Status** and switch to Anna Chen. Filament returns 403 at the same URL. [Open Workbench](http://127.0.0.1:8000/login)
 

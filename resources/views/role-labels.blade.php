@@ -25,10 +25,8 @@
         x-on:click.window="if (expanded && !$el.contains($event.target)) expanded = false"
         x-on:focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) expanded = false"
         x-on:keydown.escape="dismiss($event)"
-        x-on:dropdown-escape="dismiss($event)"
     >
         <button type="button" class="fi-quick-login-role-toggle" x-ref="toggle"
-            @if ($switcher ?? false) tabindex="-1" @endif
             @if (count($labels) === 1) x-bind:disabled="!clipped" @endif
             aria-label="{{ __('filament-quick-login::login.roles_for', ['account' => $roleAccount]) }}"
             x-bind:aria-controls="$id('fi-quick-login-role-list')"
@@ -46,7 +44,7 @@
             @endif
         </button>
         <ul class="fi-quick-login-role-list" x-ref="list" x-cloak x-show="expanded"
-            x-bind:id="$id('fi-quick-login-role-list')" tabindex="{{ ($switcher ?? false) ? -1 : 0 }}"
+            x-bind:id="$id('fi-quick-login-role-list')" tabindex="0"
             aria-label="{{ __('filament-quick-login::login.roles_for', ['account' => $roleAccount]) }}">
             @foreach ($labels as $label)
                 <li>{{ $label }}</li>

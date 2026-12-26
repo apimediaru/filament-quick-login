@@ -1,59 +1,53 @@
 <div class="fi-quick-login-switcher" wire:ignore>
-    @isset($currentName)
-        @php
-            $description = implode(' ', array_filter([
-                $currentIdentifier === null ? null : 'fi-quick-login-current-identifier',
-                $currentOrganization === null ? null : 'fi-quick-login-current-organization',
-            ]));
-        @endphp
-        {{-- Older Filament 5 dropdowns do not implement menu keyboard navigation. --}}
-        <x-filament::dropdown placement="bottom-end" :flip="false" size shift width="md"
-            x-on:keydown.down="if (!$refs.panel.hasAttribute('role')) {
-                $event.preventDefault()
-                if ($refs.panel.contains($event.target)) $focus.within($refs.panel).wrap().next()
-                else { open($event); $nextTick(() => $refs.panel.querySelector('button[name=selection]')?.focus()) }
+    @isset($currentLabel)
+        <div class="fi-quick-login-control"
+            x-data="{
+                expanded: false,
+                close(restoreFocus = false) {
+                    if (!this.expanded) return
+                    this.expanded = false
+                    if (restoreFocus) $refs.trigger.focus()
+                },
+                focusAccount(last) {
+                    this.expanded = true
+                    $nextTick(() => {
+                        const rows = $refs.panel.querySelectorAll('button[name=selection]')
+                        const target = rows[last ? rows.length - 1 : 0] ?? $refs.panel
+                        target.focus()
+                    })
+                }
             }"
-            x-on:keydown.up="if (!$refs.panel.hasAttribute('role')) {
-                $event.preventDefault()
-                if ($refs.panel.contains($event.target)) $focus.within($refs.panel).wrap().previous()
-                else { open($event); $nextTick(() => [...$refs.panel.querySelectorAll('button[name=selection]')].at(-1)?.focus()) }
-            }"
-            x-on:keyup="if (!$refs.panel.hasAttribute('role') && ['Enter', ' '].includes($event.key) && !$refs.panel.contains($event.target)) {
-                $nextTick(() => $refs.panel.querySelector('button[name=selection]')?.focus())
-            }"
-            x-on:keydown.escape="if (!$refs.panel.hasAttribute('role')) $refs.trigger.focus()"
+            x-on:click.outside="close()"
+            x-on:focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) close()"
+            x-on:livewire:navigate.document="close()"
+            x-on:keydown.escape="if (expanded) { $event.preventDefault(); $event.stopPropagation(); close(true) }"
+            x-id="['fi-quick-login-panel']"
         >
-            <x-slot name="trigger">
-                <button type="button" x-ref="trigger" class="fi-quick-login-current" data-color="{{ $currentGroup % 4 }}"
-                    aria-label="{{ __('filament-quick-login::login.current', ['name' => $currentName]) }}"
-                    @if ($description !== '') aria-describedby="{{ $description }}" @endif>
-                    <x-heroicon-m-arrows-right-left class="fi-quick-login-swap" aria-hidden="true" />
-                    <span class="fi-quick-login-identity">
-                        <strong>{{ $currentName }}</strong>
-                        @if ($currentIdentifier !== null)
-                            <span id="fi-quick-login-current-identifier" class="fi-quick-login-identifier">{{ $currentIdentifier }}</span>
-                        @endif
-                        @if ($currentOrganization !== null)
-                            <span id="fi-quick-login-current-organization" class="fi-quick-login-current-organization">
-                                <span class="fi-quick-login-organization-name">{{ $currentOrganization }}</span>
-                                @if ($currentOrganizationSuffix !== null)
-                                    <span class="fi-quick-login-organization-suffix">{{ $currentOrganizationSuffix }}</span>
-                                @endif
-                            </span>
-                        @endif
-                    </span>
-                    <x-heroicon-m-chevron-up-down class="fi-quick-login-chevron" aria-hidden="true" />
-                </button>
-            </x-slot>
+            <button type="button" class="fi-quick-login-current" x-ref="trigger"
+                aria-label="{{ __('filament-quick-login::login.switch') }}"
+                aria-expanded="false" x-bind:aria-expanded="expanded.toString()"
+                x-bind:aria-controls="$id('fi-quick-login-panel')"
+                x-on:click="expanded = !expanded; if (expanded) $nextTick(() => $refs.panel.focus())"
+                x-on:keydown.down.prevent="focusAccount(false)"
+                x-on:keydown.up.prevent="focusAccount(true)"
+            >
+                <x-heroicon-m-arrows-right-left class="fi-quick-login-swap" aria-hidden="true" />
+                <span class="fi-quick-login-header-label">
+                    <strong>{{ $currentLabel }}</strong>
+                    @if ($currentRoles === [] && $currentIdentifier !== '')
+                        <span id="fi-quick-login-current-identifier" class="fi-quick-login-identifier">{{ $currentIdentifier }}</span>
+                    @endif
+                </span>
+            </button>
+            @include('filament-quick-login::role-labels', ['labels' => $currentRoles, 'roleAccount' => $currentLabel])
 
-            @include('filament-quick-login::accounts', ['switcher' => true])
-        </x-filament::dropdown>
-        @include('filament-quick-login::role-labels', [
-            'labels' => $currentRoles,
-            'roleAccount' => implode(' · ', array_filter([
-                $currentName,
-                implode(' ', array_filter([$currentOrganization, $currentOrganizationSuffix])),
-            ])),
-        ])
+            <div class="fi-quick-login-panel" x-ref="panel" x-bind:id="$id('fi-quick-login-panel')"
+                x-cloak x-show="expanded" tabindex="-1" role="region" aria-labelledby="fi-quick-login-heading"
+                x-on:keydown.down.self.prevent="focusAccount(false)"
+                x-on:keydown.up.self.prevent="focusAccount(true)"
+            >
+                @include('filament-quick-login::accounts', ['switcher' => true])
+            </div>
+        </div>
     @endisset
 </div>
