@@ -4,7 +4,7 @@
 
 - Quick Login uses a dedicated top-bar button beside Filament's profile menu. The desktop button shows the account with a compact role summary or identifier. Mobile uses an icon and displays full account details in the switcher.
 - The switcher marks the current account or account–organization pair and excludes it from sign-in actions. The current user's other available organizations remain selectable, and role lists open independently.
-- Sign-in and switching share the same account rows. Role details open beneath the account, and the compact count wraps with its role. Desktop keyboard hints appear when you navigate with the keyboard.
+- Sign-in and switching share the same account rows. Role details open beneath the account, and the compact count wraps with its role. Desktop keyboard hints stay below the list.
 - Unavailable accounts show specific reasons in a disclosure that opens automatically when there are no available options. The switcher keeps the current account visible.
 - Existing `users()`, `tenant()`, `tenants()` and `roles()` configurations continue to work. Republish the package CSS with `php artisan filament:assets` after updating.
 

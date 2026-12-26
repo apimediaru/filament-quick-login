@@ -7,7 +7,6 @@ return [
     'password' => 'Password',
     'select' => 'Select',
     'select_account' => 'Select account',
-    'pick_account' => 'Choose an account to sign in.',
     'shortcut' => 'In the empty sign-in field, press Down to select the first account or Up for the last. Press Enter to sign in.',
     'enter' => 'Sign in',
     'close' => 'Close',

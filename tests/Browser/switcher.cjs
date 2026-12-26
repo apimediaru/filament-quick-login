@@ -117,7 +117,7 @@ async function checkNativeTenancy(browser) {
         const northLogin = await exactAccount(login, 'ivan', north);
         const southLogin = await exactAccount(login, 'ivan', south);
         const hints = login.locator('.fi-quick-login-hints');
-        assert.equal(await hints.isVisible(), false);
+        assert.equal(await hints.isVisible(), !isMobile);
         const unavailable = login.locator('details.fi-quick-login-unavailable');
         assert.equal(await unavailable.getAttribute('open'), null);
         assert.equal(await unavailable.getByText('No access to this panel', { exact: true }).isVisible(), false);
@@ -135,6 +135,13 @@ async function checkNativeTenancy(browser) {
         const northRoles = roleDetails(northLogin);
         const southRoles = roleDetails(southLogin);
         await compactRoles(northRoles, 'Manager', 9);
+        assert.equal(await northLogin.locator('..').locator('.fi-quick-login-avatar').innerText(), 'IP');
+        assert.equal(await northRoles.locator('.fi-quick-login-roles').evaluate(el => el.scrollWidth <= el.clientWidth),
+            true, 'the short role fits beside its count even on mobile');
+        const longLogin = await exactAccount(login, 'elena-alias', south);
+        const longRole = await roleDetails(longLogin).locator('.fi-quick-login-role-count').boundingBox();
+        const identity = await longLogin.locator('.fi-quick-login-identity').boundingBox();
+        assert.ok(longRole.y >= identity.y + identity.height, 'the role counter wraps below the entire identity');
         await compactRoles(southRoles, 'Dealer', 1);
         assert.equal((await northLogin.boundingBox()).height, (await southLogin.boundingBox()).height);
         assert.equal(await roleDetails(await exactAccount(login, 'anna', 'Northwind')).count(), 0);

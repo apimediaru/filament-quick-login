@@ -19,7 +19,7 @@ Sign in as a test user in one click and switch accounts from the Filament top ba
 | ![Password login and a flat list of test accounts](docs/screenshots/simple.png) | ![Accounts grouped by Northwind and Contoso on the login page](docs/screenshots/grouped.png) |
 | ![Top bar switcher with the current account marked](docs/screenshots/simple-menu.png) | ![Selecting someone from another organization in the top bar](docs/screenshots/grouped-menu.png) |
 
-On desktop, the account list appears beside the password form. On mobile, open the **Quick login** tab. From an empty username, phone or email field, press **↓** to select the first available account or **↑** for the last. Use the arrow keys to move, **Enter** to sign in and **Esc** to dismiss the role list and then close the top bar switcher and return focus to its button. On desktop, keyboard hints appear when you navigate the list with the keyboard.
+On desktop, the account list appears beside the password form. On mobile, open the **Quick login** tab. From an empty username, phone or email field, press **↓** to select the first available account or **↑** for the last. Use the arrow keys to move, **Enter** to sign in and **Esc** to dismiss the role list and then close the top bar switcher and return focus to its button. On desktop, keyboard hints appear below the list.
 
 When you sign in with a password, Filament handles the second factor. The account list and tabs disappear during the [verification step](docs/screenshots/mfa.png). **Quick login and account switching do not ask for a password or a second factor.** Use password login to test multi-factor authentication.
 

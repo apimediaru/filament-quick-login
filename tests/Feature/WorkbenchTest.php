@@ -414,12 +414,12 @@ it('uses the panel language and identifies the active account', function (): voi
     $alex->update(['name' => 'Алексей Орлов']);
 
     $this->get('/login')->assertOk()
-        ->assertSeeText('Быстрый вход')->assertSeeText('Выберите аккаунт для входа.')->assertSeeText('По паролю')->assertSeeText('Алексей Орлов')
+        ->assertSeeText('Быстрый вход')->assertSeeText('Выбрать аккаунт')->assertSeeText('По паролю')->assertSeeText('Алексей Орлов')
         ->assertDontSee('aria-current="true"', false);
 
     $page = $this->actingAs($alex, 'workbench')->get('/')->assertOk()
         ->assertSee('aria-label="Сменить пользователя"', false)
-        ->assertSeeText('Выбрать аккаунт')->assertSeeText('Алексей Орлов');
+        ->assertSeeText('Выбрать')->assertSeeText('Алексей Орлов');
     $document = new DOMDocument;
     $document->loadHTML($page->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
     $active = (new DOMXPath($document))->query('//li[@aria-current="true" and not(.//button[@name="selection"])]');

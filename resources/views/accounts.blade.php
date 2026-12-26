@@ -71,34 +71,30 @@
         <input type="hidden" name="query" value="{{ $query }}" x-ref="query">
     @endif
 
-    <h2 id="fi-quick-login-heading">
-        {{ $switcher ? __('filament-quick-login::login.select_account') : __('filament-quick-login::login.title') }}
+    <h2>
+        <span id="fi-quick-login-heading">
+            {{ $switcher ? __('filament-quick-login::login.switch') : __('filament-quick-login::login.title') }}
+        </span>
+        @unless ($switcher)
+            <x-filament::badge color="gray" icon="heroicon-m-code-bracket" aria-hidden="true">local</x-filament::badge>
+        @endunless
     </h2>
-    @if (!$switcher && $hasChoices)
-        <p class="fi-quick-login-instruction">{{ __('filament-quick-login::login.pick_account') }}</p>
-    @endif
+
     @unless ($switcher)
         <span id="fi-quick-login-shortcut" hidden>{{ __('filament-quick-login::login.shortcut') }}</span>
     @endunless
-    @if ($switcher || $hasChoices)
-        <div class="fi-quick-login-hints" aria-hidden="true">
-            @if ($hasChoices)
-                <span><kbd>↑</kbd><kbd>↓</kbd> {{ __('filament-quick-login::login.select') }}</span>
-                <span><kbd>Enter</kbd> {{ $switcher ? __('filament-quick-login::login.switch_to') : __('filament-quick-login::login.enter') }}</span>
-            @endif
-            @if ($switcher)
-                <span><kbd>Esc</kbd> {{ __('filament-quick-login::login.close') }}</span>
-            @endif
-        </div>
-    @endif
 
     <div class="fi-quick-login-list">
         <div class="fi-quick-login-groups">
             @foreach ($groups as $group)
                 @php($headingId = 'fi-quick-login-group-'.$loop->index)
-                <div class="fi-quick-login-group" @if ($group['name'] !== null) role="group" aria-labelledby="{{ $headingId }}" @endif>
+                <div class="fi-quick-login-group" data-color="{{ $loop->index % 4 }}"
+                    @if ($group['name'] !== null) role="group" aria-labelledby="{{ $headingId }}" @endif>
                     @if ($group['name'] !== null)
-                        <h3 id="{{ $headingId }}" class="fi-quick-login-organization">{{ $group['name'] }}</h3>
+                        <h3 id="{{ $headingId }}" class="fi-quick-login-organization">
+                            {{ $group['name'] }}
+                            <span aria-hidden="true">{{ count($group['accounts']) }}</span>
+                        </h3>
                     @endif
                     <ul class="fi-quick-login-accounts">
                         @foreach ($group['accounts'] as $account)
@@ -132,4 +128,16 @@
             </details>
         @endif
     </div>
+
+    @if ($switcher || $hasChoices)
+        <div class="fi-quick-login-hints" aria-hidden="true">
+            @if ($hasChoices)
+                <span><kbd>↑</kbd><kbd>↓</kbd> {{ $switcher ? __('filament-quick-login::login.select') : __('filament-quick-login::login.select_account') }}</span>
+                <span><kbd>↵</kbd> {{ $switcher ? __('filament-quick-login::login.switch_to') : __('filament-quick-login::login.enter') }}</span>
+            @endif
+            @if ($switcher)
+                <span><kbd>Esc</kbd> {{ __('filament-quick-login::login.close') }}</span>
+            @endif
+        </div>
+    @endif
 </form>
