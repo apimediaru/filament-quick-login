@@ -121,7 +121,7 @@ async function checkAccountAlignment(container) {
         const role = box('.fi-quick-login-role-toggle');
         const identity = box('.fi-quick-login-identity');
         return {
-            fits: !role || role.left >= identity.right || role.top >= identity.bottom,
+            fits: !role || (role.left >= identity.right && role.top < identity.bottom && role.bottom > identity.top),
             right: icon.right,
             offset: icon.top + icon.height / 2 - avatar.top - avatar.height / 2,
             gap: role ? icon.left - role.right : null,
@@ -129,7 +129,7 @@ async function checkAccountAlignment(container) {
     }));
     assert.ok(rows.length > 1);
     for (const row of rows) {
-        assert.ok(row.fits, 'the role sits beside the name or wraps without overlap');
+        assert.ok(row.fits, 'the name and role share one line without overlap');
         assert.ok(Math.abs(row.right - rows[0].right) < 1, 'all row actions share the same right edge');
         assert.ok(Math.abs(row.offset) < 1, 'the action stays aligned with the avatar');
         assert.ok(row.gap === null || row.gap >= 8, 'role controls stay clear of the action');
@@ -179,9 +179,10 @@ async function checkNativeTenancy(browser) {
         assert.equal(await northRoles.locator('.fi-quick-login-roles').evaluate(el => el.scrollWidth <= el.clientWidth),
             true, 'the short role fits beside its count even on mobile');
         const longLogin = await exactAccount(login, 'elena-alias', south);
-        const longRole = await roleDetails(longLogin).locator('.fi-quick-login-role-count').boundingBox();
-        const identity = await longLogin.locator('.fi-quick-login-identity').boundingBox();
-        assert.ok(longRole.y >= identity.y + identity.height, 'the role counter wraps below the entire identity');
+        const longName = longLogin.locator('.fi-quick-login-identity strong');
+        assert.equal(await longLogin.getAttribute('title'), await longName.textContent());
+        assert.ok(await longName.evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis'));
+        assert.equal((await longLogin.boundingBox()).height, name.height, 'long names stay on one line');
         await compactRoles(southRoles, 'Dealer', 1);
         assert.equal((await northLogin.boundingBox()).height, (await southLogin.boundingBox()).height);
         assert.equal(await roleDetails(await exactAccount(login, 'anna', 'Northwind')).count(), 0);
@@ -202,8 +203,12 @@ async function checkNativeTenancy(browser) {
             ['Manager', 'Reviewer', 'Coordinator', 'Analyst', 'Dispatcher', 'Supervisor', 'Operator', 'Auditor', 'Editor', 'Observer']);
         assert.equal(new URL(page.url()).pathname, '/native/login');
         const southCounter = southRoles.getByRole('button', { name: 'Roles for Ivan Petrov · ivan · ' + south });
-        if (isMobile) await southCounter.tap();
-        else await southCounter.press('Enter');
+        if (isMobile) {
+            // The first popover can cover the next account on a narrow screen.
+            await counter.tap();
+            await northRoles.getByRole('list').waitFor({ state: 'hidden' });
+            await southCounter.tap();
+        } else await southCounter.press('Enter');
         assert.equal(await counter.getAttribute('aria-expanded'), 'false');
         assert.equal(await southCounter.getAttribute('aria-expanded'), 'true');
         await southCounter.press('Escape');
@@ -438,7 +443,8 @@ async function checkLongLabels(page, trigger, menu, south, isMobile) {
     const longAccount = await active.getByText(name, { exact: true }).boundingBox();
     const summary = await active.locator('.fi-quick-login-roles').boundingBox();
     const badge = await active.locator('.fi-quick-login-role-count').boundingBox();
-    assert.ok(summary.y >= longAccount.y + longAccount.height, 'role and counter wrap under the long name');
+    assert.ok(summary.x > longAccount.x + longAccount.width && summary.y < longAccount.y + longAccount.height,
+        'the current account keeps its role next to the truncated name');
     assert.ok(badge.x >= summary.x + summary.width && badge.y < summary.y + summary.height, 'the counter stays beside the role');
     assert.ok(badge.width < 25 && badge.height < 18, 'the visible counter is compact');
     if (isMobile) {

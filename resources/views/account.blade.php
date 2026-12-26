@@ -11,11 +11,11 @@
     <span class="fi-quick-login-avatar" aria-hidden="true">{{ mb_substr(\Illuminate\Support\Str::initials($label, true), 0, 2) }}</span>
     @if ($account['selection'] !== null)
         <button class="fi-quick-login-row" type="submit" name="selection" value="{{ $account['selection'] }}"
-            aria-label="{{ $label }}"
+            aria-label="{{ $label }}" title="{{ $label }}"
             @if ($description !== '') aria-describedby="{{ $description }}" @endif
         >
     @else
-        <div class="fi-quick-login-account-label">
+        <div class="fi-quick-login-account-label" title="{{ $label }}">
     @endif
         <span class="fi-quick-login-identity">
             <strong>{{ $label }}</strong>

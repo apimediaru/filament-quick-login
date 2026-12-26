@@ -55,8 +55,8 @@
 .fi-quick-login-accounts { margin-inline: -.5rem; }
 .fi-quick-login-account {
     position: relative;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: center;
     align-items: center;
     gap: .125rem .375rem;
@@ -66,6 +66,9 @@
     padding-inline: 3.275rem 2.25rem;
     border-radius: .625rem;
     overflow-wrap: anywhere;
+}
+.fi-quick-login-account:has(.fi-quick-login-role-details) {
+    grid-template-columns: fit-content(55%) minmax(0, 1fr);
 }
 .fi-quick-login-account[aria-current],
 .fi-quick-login-account:has(.fi-quick-login-row:is(:hover, :focus-visible)) {
@@ -86,7 +89,15 @@
     color: color-mix(in srgb, var(--ql-accent) 60%, var(--ql-ink));
 }
 .fi-quick-login-identity { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.fi-quick-login-identity strong { display: block; font-size: .875rem; font-weight: 600; letter-spacing: -.012em; }
+.fi-quick-login-identity strong {
+    display: block;
+    font-size: .875rem;
+    font-weight: 600;
+    letter-spacing: -.012em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 .fi-quick-login-identifier { display: block; }
 .fi-quick-login-row, .fi-quick-login-account-label {
     display: flex;
@@ -114,12 +125,13 @@
 }
 .fi-quick-login-account > :is(.fi-quick-login-identifier, .fi-quick-login-unavailable-reason) {
     order: 1;
-    flex-basis: 100%;
+    grid-column: 1 / -1;
     min-width: 0;
 }
 .fi-quick-login-account .fi-quick-login-role-details {
     position: relative;
     min-width: 0;
+    justify-self: start;
     max-width: min(100%, 13rem);
 }
 .fi-quick-login-role-list {
