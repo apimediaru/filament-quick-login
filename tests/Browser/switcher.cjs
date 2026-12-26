@@ -496,6 +496,11 @@ async function checkHeaderLayout(browser) {
         const menu = switchPanel(page);
 
         await trigger.waitFor();
+        const name = await trigger.locator('strong').boundingBox();
+        const role = await summary.boundingBox();
+        assert.ok(Math.abs(name.x - role.x) < 1 && role.y >= name.y + name.height - 1,
+            'the top bar role is aligned below the name');
+        assert.ok(await roleToggle.evaluate(el => getComputedStyle(el).boxShadow === 'none'));
         const originalRole = await summary.textContent();
         // Stress the header sizing with the long label from the audit.
         await summary.evaluate(label => {
