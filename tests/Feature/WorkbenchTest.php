@@ -1,6 +1,5 @@
 <?php
 
-use ApiMedia\FilamentQuickLogin\QuickLoginPlugin;
 use ApiMedia\FilamentQuickLogin\Tests\Fixtures\UserWithEmailAuthentication;
 use ApiMedia\FilamentQuickLogin\Tests\Fixtures\UserWithFilamentName;
 use ApiMedia\FilamentQuickLogin\Tests\Fixtures\UserWithRoleNames;
@@ -19,28 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\HtmlString;
-use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
-
-function localWorkbench(): void
-{
-    app()->instance('env', 'local');
-    config(['app.env' => 'local']);
-}
-
-function workbenchPlugin(): QuickLoginPlugin
-{
-    return Filament::getPanel('workbench')->getPlugin('quick-login');
-}
-
-function accountSelection(TestResponse $page, string $email = 'alex@example.test'): string
-{
-    $document = new DOMDocument;
-    $document->loadHTML($page->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
-    $xpath = new DOMXPath($document);
-
-    return $xpath->evaluate("string(//button[@name='selection'][contains(., '$email')]/@value)");
-}
 
 beforeEach(function (): void {
     $this->seed(DemoUsersSeeder::class);
@@ -81,23 +59,24 @@ enum PlainWorkbenchRole
 }
 
 it('labels actual role names from a Spatie-compatible model', function (
-    string $enum, array $names, string $labels,
+    string $enum, array $names, array $labels,
 ): void {
     User::query()->where('email', 'alex@example.test')->sole()->update(['demo_roles' => $names]);
     config(['auth.providers.workbench.model' => UserWithRoleNames::class]);
     Filament::getPanel('other')->getPlugin('quick-login')->users(['alex@example.test'])->roles($enum);
 
-    $this->get('/other/login')->assertOk()->assertSeeText($labels)->assertDontSee('Unassigned role');
+    $page = $this->get('/other/login')->assertOk()->assertDontSee('Unassigned role');
+    expect(quickLoginRoleList($page, 'Alex Rivera'))->toBe($labels);
 })->with([
     'backed enum including null label and unknown name' => [
-        BackedWorkbenchRole::class, ['administrator', 'reviewer', 'legacy'], 'Panel administrator, reviewer, legacy',
+        BackedWorkbenchRole::class, ['administrator', 'reviewer', 'legacy'], ['Panel administrator', 'reviewer', 'legacy'],
     ],
-    'unit enum' => [UnitWorkbenchRole::class, ['Administrator'], 'Unit administrator'],
-    'enum without HasLabel' => [PlainWorkbenchRole::class, ['Auditor'], 'Auditor'],
+    'unit enum' => [UnitWorkbenchRole::class, ['Administrator'], ['Unit administrator']],
+    'enum without HasLabel' => [PlainWorkbenchRole::class, ['Auditor'], ['Auditor']],
 ]);
 
 it('accepts a single role or a list from a callback without Spatie', function (
-    string|UnitEnum|array $roles, string $labels,
+    string|UnitEnum|array $roles, array $labels,
 ): void {
     workbenchPlugin()->users(['alex@example.test'])->roles(function (User $user) use ($roles) {
         expect($user->email)->toBe('alex@example.test');
@@ -105,11 +84,11 @@ it('accepts a single role or a list from a callback without Spatie', function (
         return $roles;
     });
 
-    $this->get('/login')->assertOk()->assertSeeText($labels);
+    expect(quickLoginRoleList($this->get('/login')->assertOk(), 'Alex Rivera · Northwind'))->toBe($labels);
 })->with([
-    'single string' => ['Independent reviewer', 'Independent reviewer'],
-    'single enum' => [BackedWorkbenchRole::Admin, 'Panel administrator'],
-    'mixed list' => [['<legacy>', PlainWorkbenchRole::Auditor, BackedWorkbenchRole::Reviewer], '<legacy>, Auditor, reviewer'],
+    'single string' => ['Independent reviewer', ['Independent reviewer']],
+    'single enum' => [BackedWorkbenchRole::Admin, ['Panel administrator']],
+    'mixed list' => [['<legacy>', PlainWorkbenchRole::Auditor, BackedWorkbenchRole::Reviewer], ['<legacy>', 'Auditor', 'reviewer']],
 ]);
 
 it('lists all roles per allowed account and keeps role data unchanged when logging in', function (): void {
@@ -121,8 +100,8 @@ it('lists all roles per allowed account and keeps role data unchanged when loggi
     ]);
     $before = User::query()->get()->map->getRawOriginal()->all();
     $page = $this->get('/login')->assertOk()
-        ->assertSeeText('Administrator, Reviewer')
         ->assertDontSee('outside@example.test');
+    expect(quickLoginRoleList($page, 'Alex Rivera · Northwind'))->toBe(['Administrator', 'Reviewer']);
     $alex = accountSelection($page);
     $anna = accountSelection($page, 'anna@example.test');
 
@@ -134,8 +113,8 @@ it('lists all roles per allowed account and keeps role data unchanged when loggi
         ->post('/quick-login', ['_token' => session()->token(), 'selection' => $alex])
         ->assertRedirect('/');
 
-    $this->get('/')->assertOk()->assertSee('id="fi-quick-login-current-roles"', false)
-        ->assertSeeText('Administrator, Reviewer');
+    $header = $this->get('/')->assertOk();
+    expect(quickLoginRoleList($header, 'Alex Rivera · Northwind'))->toBe(['Administrator', 'Reviewer', 'Administrator', 'Reviewer']);
     expect(User::query()->get()->map->getRawOriginal()->all())->toBe($before);
 });
 
@@ -272,7 +251,7 @@ it('does not make ambiguous or denied accounts selectable', function (): void {
     User::query()->where('email', 'anna@example.test')->update(['can_access_panel' => false]);
 
     $page = $this->get('/login')->assertOk()
-        ->assertSee('More than one account matches this email.')
+        ->assertSee('More than one account matches this identifier.')
         ->assertSee('This account cannot access this panel.');
 
     expect(accountSelection($page))->toBeEmpty()
@@ -434,7 +413,7 @@ it('uses the panel language and shows initials and the active account', function
     $alex->update(['name' => 'Алексей Орлов']);
 
     $this->get('/login')->assertOk()
-        ->assertSeeText('Быстрый вход')->assertSeeText('Выбрать аккаунт')->assertSeeText('По почте')->assertSeeText('АО')
+        ->assertSeeText('Быстрый вход')->assertSeeText('Выбрать аккаунт')->assertSeeText('По паролю')->assertSeeText('АО')
         ->assertDontSee('aria-current="true"', false);
 
     $page = $this->actingAs($alex, 'workbench')->get('/')->assertOk()
@@ -468,7 +447,7 @@ it('uses Filament names for the account and organization on login and in the hea
 
     $this->get('/other')->assertOk()
         ->assertSee('Switch account: Operator alex')
-        ->assertSee('class="fi-quick-login-current-organization">Public company</span>', false)
+        ->assertSee('class="fi-quick-login-organization-name">Public company</span>', false)
         ->assertDontSeeText('Internal name');
 });
 

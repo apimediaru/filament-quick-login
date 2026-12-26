@@ -19,25 +19,18 @@ Sign in as a test user in one click and switch accounts from the Filament top ba
 | ![Password login and a flat list of test accounts](docs/screenshots/simple.png) | ![Accounts grouped by Northwind and Contoso on the login page](docs/screenshots/grouped.png) |
 | ![Top bar switcher with the current account marked](docs/screenshots/simple-menu.png) | ![Selecting someone from another organization in the top bar](docs/screenshots/grouped-menu.png) |
 
-On desktop, the account list appears beside the password form. On mobile, open the **Quick login** tab. From an empty email field, press **↓** to select the first available account or **↑** for the last. Use the arrow keys to move, **Enter** to sign in and **Esc** to close the top bar menu.
+On desktop, the account list appears beside the password form. On mobile, open the **Quick login** tab. From an empty username, phone or email field, press **↓** to select the first available account or **↑** for the last. Use the arrow keys to move, **Enter** to sign in and **Esc** to dismiss the role list and then the top bar menu.
 
 When you sign in with a password, Filament handles the second factor. The account list and tabs disappear during the [verification step](docs/screenshots/mfa.png). **Quick login and account switching do not ask for a password or a second factor.** Use password login to test multi-factor authentication.
 
-The top bar shows the current user's name, organization and roles. Switching accounts clears the password confirmation and reloads the current URL, including filters in the query string. Unsaved form data is lost. If the new user cannot access the page, the application may return 403 or 404.
+The top bar shows the current user's name, organization and roles. Switching accounts clears the password confirmation. In regular mode it reloads the current URL, including filters in the query string. In `tenants()` mode it opens the selected organization’s start URL. Unsaved form data is lost. If the new user cannot access the page, the application may return 403 or 404.
 
 ## Installation
 
-Requires PHP 8.3+, Laravel 13 and Filament 5. Once the package is listed on Packagist, run this command in your application directory.
+Requires PHP 8.3+, Laravel 13 and Filament 5. Install the package from your application directory. [Package on Packagist](https://packagist.org/packages/apimediaru/filament-quick-login)
 
 ```bash
-composer require --dev 'apimediaru/filament-quick-login:^0.1.1'
-```
-
-Before the package is listed on Packagist, install the release directly from GitHub.
-
-```bash
-composer config repositories.quick-login git https://github.com/apimediaru/filament-quick-login.git
-composer require --dev 'apimediaru/filament-quick-login:^0.1.1'
+composer require --dev 'apimediaru/filament-quick-login:^0.2.0'
 ```
 
 > [!NOTE]
@@ -72,21 +65,35 @@ Filament loads the stylesheet on the login page and in the top bar. The componen
 
 If your project tracks published styles in Git, add `/public/css/apimediaru/filament-quick-login/` to the application’s `.gitignore`. This stylesheet is only needed locally.
 
-Use a session guard with an Eloquent provider and an `email` field on the user model. Your application creates users, assigns roles and manages memberships. The plugin requires no published configuration or migrations.
+Use a session guard with an Eloquent provider and one column on the user model (`email` by default). Your application creates users, assigns roles and manages memberships. The plugin requires no published configuration or migrations.
 
 | Method | Argument | When to use it |
 | --- | --- | --- |
-| `users()` | A list of email addresses or a callback returning the list | Always. An empty list hides the component |
-| `roles()` | A callback receiving the user or an enum class | Optional. Show role labels |
-| `tenant()` | A callback receiving the user and returning an organization or `null` | Group accounts by organization |
+| `users()` | A list of strings or a callback returning the list, with an optional `column` | Always. An empty list hides the component |
+| `roles()` | A user callback, a user-and-organization callback in `tenants()` mode, or an enum class | Optional role labels |
+| `tenant()` | A callback receiving the user and returning an organization or `null` | Group accounts by one organization each |
+| `tenants()` | No arguments | Choose a user and organization pair on a native Filament tenant panel |
 
 To share a list with your seeder, use `->users(fn (): array => config('dev.quick_login_emails', []))` and return an array of addresses from that setting. If a record is missing, the row prompts you to run the application seeder. Duplicate database matches and a failed `FilamentUser::canAccessPanel()` check prevent sign-in.
 
 In the examples below, replace the `QuickLoginPlugin::make()…` expression inside the same environment check. Place `use` imports at the top of the file.
 
+## Account identifiers
+
+```php
+QuickLoginPlugin::make()->users(emails: ['alex@example.test']);
+QuickLoginPlugin::make()->users(['ivan', 'alex'], column: 'username');
+QuickLoginPlugin::make()->users(['+0079991234567'], column: 'phone');
+QuickLoginPlugin::make()->users(['1', '10'], column: 'id');
+```
+
+Specify one real user column and supply strings as stored, including the plus sign and any leading zeros. The application handles normalization. The selected identifier appears below the display name. If they match, the value appears once. The panel controls its regular sign-in form and guard. Arrow shortcuts work from the only visible field with `autocomplete="username"`, or from the only available email, tel or text field when no such autocomplete field exists.
+
 ## Role labels
 
 **`roles()` is optional.** It adds labels to the login list, account switcher and top bar. The `users()` method lists the accounts and your application controls access. Grouping by organization also works without roles.
+
+The sign-in page, top bar and switcher show the first label in the application's order. Use `+N` to open the full list. Click or tap a clipped single label to read it in full. On the sign-in form, use **Tab** to reach the role control. In the switcher, use **→** from the account row and **←** to return.
 
 ### No roles
 
@@ -177,7 +184,21 @@ Return an object with a `getKey()` method returning an integer or string, and a 
 
 Groups cycle through purple, teal, blue and coral in the order they first appear in `users()`. The group without an organization also takes a slot. Reordering groups can change a company's color.
 
-**Scope of multi-tenancy support.** Select a different user to change organizations. Your application handles data isolation and switching the active tenant of a single user. Grouping works without native Filament tenancy. To add role labels, call `roles()` in the same chain.
+### Choose an organization through Filament
+
+```php
+use App\Models\Organization;
+use App\Models\User;
+
+QuickLoginPlugin::make()
+    ->users(fn () => ['ivan'], column: 'username')
+    ->tenants()
+    ->roles(fn (User $user, Organization $company) => $user->labelsFor($company));
+```
+
+Use `tenants()` on a native Filament tenant panel whose user model implements `HasTenants`. It is mutually exclusive with `tenant()`. An available pair must appear in `getTenants($panel)` and pass both `canAccessTenant()` and the panel access check. The plugin repeats these checks before signing in. Stale selections return 403 and preserve the session.
+
+The example uses the application's `labelsFor()` method. The callback receives the organization model from the user's memberships, including any loaded pivot data. You can omit `roles()` or use a one-argument callback to show global labels. Selecting a pair opens the organization's start URL. The application manages memberships, authorization and data isolation. Filament's native menu remains available alongside Quick Login.
 
 ## User and organization names
 
@@ -205,7 +226,7 @@ class Organization extends Model implements HasName
 }
 ```
 
-The login page and top bar display names as plain text. A blank organization name disables quick login for its users. Define any fallback directly in `getFilamentName()`.
+The login page and top bar display names as plain text. With `tenant()`, a blank organization name disables quick login for its users. With `tenants()`, the organization key replaces a blank name.
 
 ## Workbench demo
 
@@ -220,6 +241,8 @@ composer workbench:serve
 The build creates a local SQLite database with nine accounts in three organizations. On mobile, open **Quick login**. To use the password form, sign in with `alex@example.test` or `anna@example.test` and the password `password`. Use the top bar button to open the account list.
 
 To test SPA navigation and permissions, sign in as Alex Rivera, open **Alex-only dashboard**, change **Status** and switch to Anna Chen. Filament returns 403 at the same URL. [Open Workbench](http://127.0.0.1:8000/login)
+
+In a separate session, open the [native Workbench panel](http://127.0.0.1:8000/native/login). Find `ivan` in **Meridian (north-hub)** and **Meridian (south-hub)**. Open `Manager +9` and `Dealer +1` before signing in, choose the second organization, then switch to the first in the top bar. For regular sign-in on this panel, use `ivan` and the password `password`.
 
 ## Checks
 

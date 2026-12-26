@@ -4,6 +4,7 @@ namespace ApiMedia\FilamentQuickLogin\Workbench;
 
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 final class DemoUsersSeeder extends Seeder
 {
@@ -36,6 +37,10 @@ final class DemoUsersSeeder extends Seeder
                 $user->organizations()->attach($organization);
             }
 
+            if ($user->getAttribute('username') === null) {
+                $user->update(['username' => Str::before($email, '@')]);
+            }
+
             if ($user->demo_roles === null) {
                 $user->update(['demo_roles' => match ($email) {
                     'alex@example.test' => ['Administrator', 'Reviewer'],
@@ -45,6 +50,29 @@ final class DemoUsersSeeder extends Seeder
                     default => ['Operator'],
                 }]);
             }
+        }
+
+        $alex = User::query()->where('username', 'alex')->sole();
+        $northwind = $alex->currentOrganization();
+        $northwind?->update(['slug' => 'northwind']);
+        if ($northwind !== null) {
+            $alex->organizations()->updateExistingPivot($northwind->getKey(), [
+                'roles' => json_encode(['An exceptionally long single role for accessibility testing'], JSON_THROW_ON_ERROR),
+            ]);
+        }
+        $ivan = User::query()->firstOrCreate(['email' => 'ivan@example.test'], [
+            'name' => 'Ivan Petrov',
+            'username' => 'ivan',
+            'phone' => '+0079991234567',
+            'password' => Hash::make('password'),
+        ]);
+
+        foreach ([
+            'north-hub' => ['Manager', 'Reviewer', 'Coordinator', 'Analyst', 'Dispatcher', 'Supervisor', 'Operator', 'Auditor', 'Editor', 'Observer'],
+            'south-hub' => ['Dealer', 'An exceptionally long role label used to check wrapping on small screens'],
+        ] as $slug => $roles) {
+            $organization = Organization::query()->firstOrCreate(['slug' => $slug], ['name' => 'Meridian']);
+            $ivan->organizations()->syncWithoutDetaching([$organization->getKey() => ['roles' => json_encode($roles, JSON_THROW_ON_ERROR)]]);
         }
     }
 }
