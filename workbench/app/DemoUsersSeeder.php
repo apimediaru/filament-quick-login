@@ -8,6 +8,8 @@ use Illuminate\Support\Str;
 
 final class DemoUsersSeeder extends Seeder
 {
+    public const LONG_USERNAME = 'elena-with-a-long-sign-in-identifier-for-workbench';
+
     public const ACCOUNTS = [
         'alex@example.test' => 'Alex Rivera',
         'anna@example.test' => 'Anna Chen',
@@ -57,7 +59,7 @@ final class DemoUsersSeeder extends Seeder
         $northwind?->update(['slug' => 'northwind']);
         if ($northwind !== null) {
             $alex->organizations()->updateExistingPivot($northwind->getKey(), [
-                'roles' => json_encode(['An exceptionally long single role for accessibility testing'], JSON_THROW_ON_ERROR),
+                'roles' => json_encode(['Lead administrator for customer service, onboarding, and cross-department operations in the organization'], JSON_THROW_ON_ERROR),
             ]);
         }
         $ivan = User::query()->firstOrCreate(['email' => 'ivan@example.test'], [
@@ -67,12 +69,33 @@ final class DemoUsersSeeder extends Seeder
             'password' => Hash::make('password'),
         ]);
 
+        foreach (['denied' => false, 'no-company' => true] as $username => $access) {
+            User::query()->firstOrCreate(['email' => $username.'@example.test'], [
+                'name' => '',
+                'username' => $username,
+                'password' => Hash::make('password'),
+                'can_access_panel' => $access,
+            ]);
+        }
+
         foreach ([
             'north-hub' => ['Manager', 'Reviewer', 'Coordinator', 'Analyst', 'Dispatcher', 'Supervisor', 'Operator', 'Auditor', 'Editor', 'Observer'],
             'south-hub' => ['Dealer', 'An exceptionally long role label used to check wrapping on small screens'],
         ] as $slug => $roles) {
             $organization = Organization::query()->firstOrCreate(['slug' => $slug], ['name' => 'Meridian']);
             $ivan->organizations()->syncWithoutDetaching([$organization->getKey() => ['roles' => json_encode($roles, JSON_THROW_ON_ERROR)]]);
+        }
+
+        $south = Organization::query()->where('slug', 'south-hub')->sole();
+        foreach ([self::LONG_USERNAME, 'elena-alias'] as $username) {
+            $elena = User::query()->firstOrCreate(['email' => $username.'@example.test'], [
+                'name' => 'Elena Alexandra Konstantinova de la Rivera',
+                'username' => $username,
+                'password' => Hash::make('password'),
+            ]);
+            $elena->organizations()->syncWithoutDetaching([$south->getKey() => [
+                'roles' => json_encode(['An exceptionally long primary role for the organization', 'Reviewer'], JSON_THROW_ON_ERROR),
+            ]]);
         }
     }
 }

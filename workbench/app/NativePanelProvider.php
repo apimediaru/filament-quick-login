@@ -23,7 +23,7 @@ final class NativePanelProvider extends PanelProvider
             ->tenant(Organization::class, slugAttribute: 'slug')
             ->pages([FilteredDashboard::class, AlexOnlyDashboard::class])
             ->plugin(QuickLoginPlugin::make()
-                ->users(['ivan', 'alex', 'anna'], column: 'username')
+                ->users(['ivan', 'alex', 'anna', 'denied', 'no-company', DemoUsersSeeder::LONG_USERNAME, 'elena-alias'], column: 'username')
                 ->tenants()
                 ->roles(fn (User $user, Organization $company): array => $user->labelsFor($company)));
     }

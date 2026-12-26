@@ -3,6 +3,7 @@
 namespace ApiMedia\FilamentQuickLogin\Workbench;
 
 use ApiMedia\FilamentQuickLogin\QuickLoginPlugin;
+use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Panel;
 use Filament\PanelProvider;
@@ -32,6 +33,8 @@ final class WorkbenchPanelProvider extends PanelProvider
             ->middleware(['web'])
             ->authMiddleware([Authenticate::class])
             ->pages([FilteredDashboard::class, AlexOnlyDashboard::class])
+            ->resources([OrganizationResource::class])
+            ->userMenuItems([Action::make('plain')->label('Single-account panel')->url('/plain')])
             ->plugin(QuickLoginPlugin::make()
                 ->users(array_keys(DemoUsersSeeder::ACCOUNTS))
                 ->roles(fn (User $user): array => $user->demo_roles ?? [])
