@@ -6,6 +6,7 @@ env:
 providers:
   - ApiMedia\FilamentQuickLogin\QuickLoginServiceProvider
   - ApiMedia\FilamentQuickLogin\Workbench\WorkbenchPanelProvider
+  - ApiMedia\FilamentQuickLogin\Workbench\NativePanelProvider
 
 migrations:
   - workbench/database/migrations
