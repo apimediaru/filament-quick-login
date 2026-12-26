@@ -78,7 +78,7 @@ Use a session guard with an Eloquent provider and one column on the user model (
 | `tenant()` | A callback receiving the user and returning an organization or `null` | Group accounts by one organization each |
 | `tenants()` | No arguments | Choose a user and organization pair on a native Filament tenant panel |
 
-To share a list with your seeder, use `->users(fn (): array => config('dev.quick_login_emails', []))` and return an array of addresses from that setting. If a record is missing, the row prompts you to run the application seeder. Duplicate database matches and a failed `FilamentUser::canAccessPanel()` check prevent sign-in.
+To share a list with your seeder, use `->users(fn (): array => config('dev.quick_login_emails', []))` and return an array of addresses from that setting. If a record is missing, the row shows “Account not found”. Duplicate database matches and a failed `FilamentUser::canAccessPanel()` check prevent sign-in.
 
 In the examples below, replace the `QuickLoginPlugin::make()…` expression inside the same environment check. Place `use` imports at the top of the file.
 

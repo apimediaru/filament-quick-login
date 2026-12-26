@@ -17,7 +17,6 @@
                     })
                 }
             }"
-            x-on:click.outside="close()"
             x-on:focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) close()"
             x-on:livewire:navigate.document="close()"
             x-on:keydown.escape="if (expanded) { $event.preventDefault(); $event.stopPropagation(); close(true) }"
@@ -43,6 +42,7 @@
 
             <div class="fi-quick-login-panel" x-ref="panel" x-bind:id="$id('fi-quick-login-panel')"
                 x-cloak x-show="expanded" tabindex="-1" role="region" aria-labelledby="fi-quick-login-heading"
+                x-on:click.outside="if (!$refs.trigger.contains($event.target)) close()"
                 x-on:keydown.down.self.prevent="focusAccount(false)"
                 x-on:keydown.up.self.prevent="focusAccount(true)"
             >

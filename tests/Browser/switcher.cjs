@@ -367,9 +367,61 @@ async function checkLongLabels(page, trigger, menu, south, isMobile) {
     assert.ok(await menu.evaluate(el => el.scrollWidth <= el.clientWidth));
 }
 
+async function checkHeaderLayout(browser) {
+    const page = await browser.newPage({ viewport: { width: 768, height: 720 } });
+    try {
+        await page.goto(base + '/login');
+        const login = page.locator('.fi-quick-login');
+        await (await exactAccount(login, 'alex@example.test', 'Northwind')).click();
+        const trigger = switchTrigger(page);
+        const roles = headerRoles(page);
+        const roleToggle = roles.getByRole('button');
+        const counter = roles.locator('.fi-quick-login-role-count');
+        const summary = roles.locator('.fi-quick-login-roles');
+        const search = page.getByRole('searchbox');
+        const menu = switchPanel(page);
+
+        await trigger.waitFor();
+        const originalRole = await summary.textContent();
+        // Stress the header sizing with the long label from the audit.
+        await summary.evaluate(label => {
+            label.textContent = 'Старший администратор по обработке обращений клиентов и взаимодействию с операционными отделами организации';
+        });
+        assert.ok(await summary.evaluate(label => label.scrollWidth > label.clientWidth), 'the long role is clipped');
+        assert.equal(await counter.innerText(), '+1');
+        const counterBox = await counter.boundingBox();
+        assert.ok(counterBox.x >= 0 && counterBox.x + counterBox.width <= 768, 'the role counter stays in the viewport');
+        assert.ok(await search.evaluate(input => {
+            const style = getComputedStyle(input);
+            return input.clientWidth > parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        }), 'the search input has room for text');
+        await search.fill('Northwind');
+        await page.locator('.fi-global-search').getByText('Northwind', { exact: true }).waitFor();
+
+        await trigger.press('Enter');
+        await menu.waitFor();
+        const menuBox = await menu.boundingBox();
+        assert.ok(menuBox.x >= 0 && menuBox.x + menuBox.width <= 768, 'the switcher stays in the viewport');
+        await roleToggle.click();
+        await roles.getByRole('listitem').getByText(originalRole, { exact: true }).waitFor();
+        await menu.waitFor({ state: 'hidden' });
+        await roleToggle.press('Escape');
+        await focused(roleToggle);
+
+        await roleToggle.press('Enter');
+        await roles.getByRole('list').waitFor();
+        await trigger.click();
+        await menu.waitFor();
+        await roles.getByRole('list').waitFor({ state: 'hidden' });
+    } finally {
+        await page.close();
+    }
+}
+
 async function main() {
     const browser = await chromium.launch();
     try {
+        await checkHeaderLayout(browser);
         const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
         await desktop.goto(base + '/login');
         const card = desktop.locator('.fi-simple-main');
@@ -590,7 +642,7 @@ async function main() {
         await checkPlainPanel(browser);
         await checkSparseLogin(browser);
         await checkIdentifierField(browser);
-        console.log('Workbench switcher, native tenancy and identifier shortcuts passed on desktop and at 320px.');
+        console.log('Workbench switcher, native tenancy and identifier shortcuts passed on desktop and at 768px and 320px.');
     } finally {
         await browser.close();
     }

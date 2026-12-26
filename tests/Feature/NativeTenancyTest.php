@@ -8,6 +8,7 @@ use ApiMedia\FilamentQuickLogin\Workbench\Organization;
 use ApiMedia\FilamentQuickLogin\Workbench\User;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use Illuminate\View\ViewException;
 
 beforeEach(function (): void {
@@ -31,6 +32,16 @@ it('selects both same-named companies by exact identifier and preserves the acti
     }
     $ivan = $array ? UserWithArrayTenants::query()->where('username', 'ivan')->sole() : ivan();
     $memberships = DB::table('workbench_memberships')->get()->toArray();
+    $assertCurrentPair = function (TestResponse $header, string $company): void {
+        $xpath = quickLoginXPath($header);
+        $active = '//li[@aria-current="true"]';
+        $pair = "//div[h3[normalize-space(text())='$company']]"
+            .$active.'[@data-identifier="ivan" and not(.//button[@name="selection"])]';
+        expect($xpath->query($active)->length)->toBe(1)
+            ->and($xpath->query($pair)->length)->toBe(1)
+            ->and(accountSelection($header, 'ivan', $company))->toBeEmpty();
+    };
+
     $page = $this->get('/native/login')->assertOk()->assertSeeText(['Meridian (north-hub)', 'Meridian (south-hub)']);
     $north = accountSelection($page, 'ivan', 'Meridian (north-hub)');
     $south = accountSelection($page, 'ivan', 'Meridian (south-hub)');
@@ -51,12 +62,8 @@ it('selects both same-named companies by exact identifier and preserves the acti
     $this->withCookie(config('session.cookie'), session()->getId());
     $header = $this->get('/native/south-hub?filters[status]=closed')->assertOk()
         ->assertSeeText('Meridian (south-hub)');
-    $active = quickLoginXPath($header)->query('//li[@aria-current="true" and not(.//button[@name="selection"])]');
-    expect($active->length)->toBe(1)
-        ->and($active->item(0)->getAttribute('data-identifier'))->toBe('ivan')
-        ->and(trim($active->item(0)->parentNode->parentNode->getElementsByTagName('h3')->item(0)->firstChild->textContent))->toBe('Meridian (south-hub)')
-        ->and(accountSelection($header, 'ivan', 'Meridian (south-hub)'))->toBeEmpty()
-        ->and(Filament::getTenant()->slug)->toBe('south-hub');
+    $assertCurrentPair($header, 'Meridian (south-hub)');
+    expect(Filament::getTenant()->slug)->toBe('south-hub');
 
     $this->post('/native/quick-login', [
         '_token' => session()->token(),
@@ -68,11 +75,7 @@ it('selects both same-named companies by exact identifier and preserves the acti
 
     $this->withCookie(config('session.cookie'), session()->getId());
     $header = $this->get('/native/north-hub')->assertOk();
-    $active = quickLoginXPath($header)->query('//li[@aria-current="true" and not(.//button[@name="selection"])]');
-    expect($active->length)->toBe(1)
-        ->and($active->item(0)->getAttribute('data-identifier'))->toBe('ivan')
-        ->and(trim($active->item(0)->parentNode->parentNode->getElementsByTagName('h3')->item(0)->firstChild->textContent))->toBe('Meridian (north-hub)')
-        ->and(accountSelection($header, 'ivan', 'Meridian (north-hub)'))->toBeEmpty();
+    $assertCurrentPair($header, 'Meridian (north-hub)');
 })->with(['collection' => false, 'array with duplicate memberships' => true]);
 
 it('uses a global one-argument role callback for both companies and distinguishes their headings', function (): void {

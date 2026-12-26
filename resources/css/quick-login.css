@@ -166,9 +166,12 @@
     margin-inline-start: .5rem;
 }
 .fi-quick-login-control {
+    --ql-header-label-max: min(15rem, 21vw);
     position: relative;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     inline-size: max-content;
+    max-inline-size: calc(var(--ql-header-label-max) + 2.75rem);
     border-radius: var(--radius-lg, .5rem);
     background: var(--ql-soft);
 }
@@ -190,7 +193,7 @@
 }
 .fi-quick-login-header-label {
     display: grid;
-    max-width: min(15rem, 21vw);
+    max-inline-size: var(--ql-header-label-max);
 }
 .fi-quick-login-header-label > * {
     font-size: .8125rem;
