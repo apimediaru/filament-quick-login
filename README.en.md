@@ -97,7 +97,7 @@ Specify one real user column and supply strings as stored, including the plus si
 
 **`roles()` is optional.** It adds labels to the login list, account switcher and top bar. The `users()` method lists the accounts and your application controls access. Grouping by organization also works without roles.
 
-The sign-in page, top bar and switcher show the first label in the application's order. In both lists, the role pill sits next to the name and wraps as a unit when space is limited. Select the pill with a chevron to show the remaining roles alongside the first. Opening another role list closes the previous one. Click or tap a clipped single label to read it in full. On the sign-in form, use **Tab** to reach the role control. In the switcher, use **→** from the account row and **←** to return.
+The sign-in page, top bar and switcher show the first label in the application's order. In both lists, the role pill sits next to the name and wraps as a unit when space is limited. Select the pill with a chevron to see all roles in a popover above or below the account. The rows stay in place. Opening another role list closes the previous one. Click or tap a clipped single label to read it in full. On the sign-in form, use **Tab** to reach the role control. In the switcher, use **→** from the account row and **←** to return.
 
 ### No roles
 

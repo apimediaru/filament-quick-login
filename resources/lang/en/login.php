@@ -14,6 +14,7 @@ return [
     'duplicate' => 'More than one account matches this identifier. Use a unique value.',
     'denied' => 'No access to this panel',
     'no_tenants' => 'No available organizations',
+    'roles' => 'Roles',
     'roles_for' => 'Roles for :account',
     'unavailable' => 'Unavailable (:count)',
     'switch_to' => 'Switch',

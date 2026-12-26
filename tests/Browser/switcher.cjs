@@ -101,6 +101,18 @@ async function checkIdentifierField(browser) {
     await page.close();
 }
 
+async function checkRolePopover(details) {
+    const panel = details.locator('.fi-quick-login-role-content:popover-open');
+    await panel.waitFor({ timeout: 3000 });
+    assert.ok(await panel.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const row = el.closest('.fi-quick-login-account').getBoundingClientRect();
+        return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight
+            && (rect.top >= row.bottom - 1 || rect.bottom <= row.top + 1)
+            && el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    }), 'the popover is visible above or below the account without clipping');
+}
+
 async function checkAccountAlignment(container) {
     const rows = await container.locator('.fi-quick-login-account').evaluateAll(accounts => accounts.map(account => {
         const box = selector => account.querySelector(selector)?.getBoundingClientRect();
@@ -174,16 +186,19 @@ async function checkNativeTenancy(browser) {
         assert.equal((await northLogin.boundingBox()).height, (await southLogin.boundingBox()).height);
         assert.equal(await roleDetails(await exactAccount(login, 'anna', 'Northwind')).count(), 0);
         const counter = northRoles.getByRole('button', { name: 'Roles for Ivan Petrov · ivan · ' + north });
+        const beforeOpening = await southLogin.boundingBox();
         if (isMobile) await counter.tap();
         else await counter.click();
         assert.equal(await counter.getAttribute('aria-expanded'), 'true');
         await northRoles.getByRole('listitem').nth(9).waitFor({ timeout: 3000 });
+        assert.deepEqual(await southLogin.boundingBox(), beforeOpening, 'opening roles leaves the next row in place');
+        await checkRolePopover(northRoles);
         const badges = await northRoles.getByRole('listitem').evaluateAll(items =>
             items.map(item => item.getBoundingClientRect()));
         assert.ok(badges.some((badge, index) => index && badge.left > badges[index - 1].right && badge.top === badges[index - 1].top));
         assert.ok(badges.at(-1).top > badges[0].top, 'role badges wrap onto another line');
         await checkAccountAlignment(login);
-        assert.deepEqual(await northRoles.locator('.fi-quick-login-roles, li:not(:first-child)').allTextContents(),
+        assert.deepEqual(await northRoles.getByRole('listitem').allTextContents(),
             ['Manager', 'Reviewer', 'Coordinator', 'Analyst', 'Dispatcher', 'Supervisor', 'Operator', 'Auditor', 'Editor', 'Observer']);
         assert.equal(new URL(page.url()).pathname, '/native/login');
         const southCounter = southRoles.getByRole('button', { name: 'Roles for Ivan Petrov · ivan · ' + south });
@@ -206,10 +221,14 @@ async function checkNativeTenancy(browser) {
         if (isMobile) await singleToggle.tap();
         else await singleToggle.press('Enter');
         await singleToggle.and(page.locator('[aria-expanded=true]')).waitFor();
-        assert.ok(await singleToggle.locator('.fi-quick-login-roles').evaluate(el => el.scrollWidth <= el.clientWidth));
+        await checkRolePopover(singleRole);
+        if (!isMobile) {
+            await singleToggle.press('Tab');
+            await focused(singleRole.getByRole('list'));
+        }
         assert.equal(await singleRole.getByRole('listitem').innerText(), longLabel);
         assert.equal(new URL(page.url()).pathname, '/native/login');
-        await singleToggle.press('Escape');
+        await page.keyboard.press('Escape');
         await focused(singleToggle);
 
         await southLogin.click();
@@ -267,6 +286,7 @@ async function checkNativeTenancy(browser) {
             await menuCounter.press('Enter');
         }
         assert.equal(await menuCounter.getAttribute('aria-expanded'), 'true');
+        await checkRolePopover(southMenu.locator('.fi-quick-login-role-details'));
         await menuCounter.press('Escape');
         assert.equal(await menuCounter.getAttribute('aria-expanded'), 'false');
         await focused(menuCounter);
@@ -423,10 +443,36 @@ async function checkLongLabels(page, trigger, menu, south, isMobile) {
     assert.ok(badge.width < 25 && badge.height < 18, 'the visible counter is compact');
     if (isMobile) {
         await active.getByRole('button').tap();
-        await active.getByText(role, { exact: true }).waitFor();
+        await active.getByRole('listitem').getByText(role, { exact: true }).waitFor();
         assert.equal(await menu.locator('.fi-quick-login-hints').isVisible(), false);
     }
     assert.ok(await menu.evaluate(el => el.scrollWidth <= el.clientWidth));
+}
+
+async function checkRolePlacement(browser) {
+    const page = await browser.newPage({ viewport: { width: 980, height: 570 } });
+    try {
+        await page.goto(base + '/native/login');
+        const list = page.locator('.fi-quick-login-list');
+        const first = list.locator('.fi-quick-login-role-toggle').first();
+        const panel = list.locator(':popover-open');
+        await first.click();
+        await panel.waitFor();
+        await list.evaluate(el => el.scrollTop = el.scrollHeight);
+        await panel.waitFor({ state: 'hidden', timeout: 3000 });
+
+        const last = list.locator('[data-identifier=alex] .fi-quick-login-role-toggle');
+        await list.evaluate(el => el.scrollTop = 0);
+        await last.scrollIntoViewIfNeeded();
+        await last.click();
+        await panel.waitFor();
+        const box = await panel.boundingBox();
+        assert.ok(box.y + box.height <= (await last.boundingBox()).y, 'roles open upward at the lower edge');
+        await last.click();
+        await panel.waitFor({ state: 'hidden' });
+    } finally {
+        await page.close();
+    }
 }
 
 async function checkHeaderLayout(browser) {
@@ -483,6 +529,7 @@ async function checkHeaderLayout(browser) {
 async function main() {
     const browser = await chromium.launch();
     try {
+        await checkRolePlacement(browser);
         await checkHeaderLayout(browser);
         const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
         await desktop.goto(base + '/login');
@@ -550,7 +597,7 @@ async function main() {
         await loginCounter.press('Enter');
         assert.equal(await loginCounter.getAttribute('aria-expanded'), 'true');
         await alexRoles.getByText('Reviewer', { exact: true }).waitFor();
-        assert.deepEqual(await alexRoles.locator('.fi-quick-login-roles, li:not(:first-child)').allTextContents(), ['Administrator', 'Reviewer']);
+        assert.deepEqual(await alexRoles.getByRole('listitem').allTextContents(), ['Administrator', 'Reviewer']);
         assert.equal(new URL(desktop.url()).pathname, '/login');
         await loginCounter.press('Escape');
         await focused(loginCounter);

@@ -117,15 +117,10 @@
     flex-basis: 100%;
     min-width: 0;
 }
-.fi-quick-login-account .fi-quick-login-role-details,
-.fi-quick-login-account .fi-quick-login-role-list { display: contents; }
-.fi-quick-login-account .fi-quick-login-role-list > li { position: relative; }
-.fi-quick-login-account .fi-quick-login-role-list > li:first-child:has([aria-expanded="false"]) {
+.fi-quick-login-account .fi-quick-login-role-details {
+    position: relative;
+    min-width: 0;
     max-width: min(100%, 13rem);
-}
-.fi-quick-login-account .fi-quick-login-role-list > li:not(:first-child) {
-    order: 2;
-    margin-top: .125rem;
 }
 .fi-quick-login-role-list {
     display: flex;
@@ -134,13 +129,8 @@
     gap: .3125rem;
     overflow-wrap: anywhere;
 }
-.fi-quick-login-role-list > li {
-    min-width: 0;
-    max-width: 100%;
-    pointer-events: auto;
-}
 .fi-quick-login-role-toggle,
-.fi-quick-login-role-list > li:not(:has(button)) {
+.fi-quick-login-role-list > li {
     display: flex;
     align-items: center;
     gap: .1875rem;
@@ -168,10 +158,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-.fi-quick-login-account .fi-quick-login-role-toggle[aria-expanded="true"] .fi-quick-login-roles {
-    white-space: normal;
-    overflow-wrap: anywhere;
 }
 .fi-quick-login-role-count {
     flex: none;
@@ -258,7 +244,7 @@
     inset: -.25rem 0;
 }
 @media (pointer: coarse) {
-    .fi-quick-login-account .fi-quick-login-role-list > li:has(.fi-quick-login-role-toggle:enabled) {
+    .fi-quick-login-account .fi-quick-login-role-details:has(.fi-quick-login-role-toggle:enabled) {
         padding-block: .875rem;
         margin-block: -.5rem;
     }
@@ -338,20 +324,28 @@
     height: 1.125rem;
 }
 .fi-quick-login-control .fi-quick-login-role-count { line-height: 1; }
-.fi-quick-login-control > .fi-quick-login-role-details .fi-quick-login-role-content {
-    position: absolute;
-    z-index: 21;
-    inset-block-start: calc(100% + .5rem);
-    inset-inline-end: 0;
-    width: min(18rem, calc(100vw - 2rem));
-    max-height: 65dvh;
-    overflow-y: auto;
-    padding: .5rem .75rem;
+.fi-quick-login-role-content {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    width: min(17rem, calc(100vw - 1.5rem));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: .75rem;
+    color: var(--ql-ink);
     border: 1px solid var(--ql-line);
-    border-radius: .5rem;
+    border-radius: .625rem;
     background: var(--ql-paper);
-    box-shadow: 0 6px 20px #0002;
+    box-shadow: 0 6px 20px #0003;
 }
+.fi-quick-login-role-content > strong {
+    display: block;
+    margin-bottom: .5rem;
+    font-size: .8125rem;
+    font-weight: 600;
+}
+.fi-quick-login-role-content > strong span { color: var(--ql-muted); font-weight: 400; }
+.fi-quick-login-role-list > li { padding: .1875rem .5rem; font-size: .75rem; line-height: 1rem; }
 .fi-quick-login-panel {
     position: absolute;
     z-index: 20;

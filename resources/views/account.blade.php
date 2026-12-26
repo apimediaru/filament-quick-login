@@ -37,7 +37,6 @@
     @component('filament-quick-login::role-labels', [
         'labels' => $account['roles'],
         'roleAccount' => implode(' · ', array_filter([$label, $distinctIdentifier ? $account['identifier'] : null, $group['name']], filled(...))),
-        'inline' => true,
     ])
     @endcomponent
     @if ($account['hint'] !== null)
