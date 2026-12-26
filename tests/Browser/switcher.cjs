@@ -107,7 +107,9 @@ async function checkAccountAlignment(container) {
         const icon = box('.fi-quick-login-end');
         const avatar = box('.fi-quick-login-avatar');
         const role = box('.fi-quick-login-role-toggle');
+        const identity = box('.fi-quick-login-identity');
         return {
+            belowIdentity: !role || role.top >= identity.bottom,
             right: icon.right,
             offset: icon.top + icon.height / 2 - avatar.top - avatar.height / 2,
             gap: role ? icon.left - role.right : null,
@@ -115,6 +117,7 @@ async function checkAccountAlignment(container) {
     }));
     assert.ok(rows.length > 1);
     for (const row of rows) {
+        assert.ok(row.belowIdentity, 'every role has its own line below the account identity');
         assert.ok(Math.abs(row.right - rows[0].right) < 1, 'all row actions share the same right edge');
         assert.ok(Math.abs(row.offset) < 1, 'the action stays aligned with the avatar');
         assert.ok(row.gap === null || row.gap >= 8, 'role controls stay clear of the action');
@@ -525,6 +528,7 @@ async function main() {
         const directBox = await loginAccounts.boundingBox();
         assert.ok(directBox.x >= passwordBox.x + passwordBox.width, 'direct hook stays beside the password form');
         await checkGroups(loginAccounts);
+        await checkAccountAlignment(loginAccounts);
         const alexLogin = await exactAccount(loginAccounts, 'alex@example.test', 'Northwind');
         const annaLogin = await exactAccount(loginAccounts, 'anna@example.test', 'Northwind');
         const alexRoles = roleDetails(alexLogin);

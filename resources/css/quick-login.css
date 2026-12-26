@@ -55,13 +55,12 @@
 .fi-quick-login-accounts { margin-inline: -.5rem; }
 .fi-quick-login-account {
     position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: .625rem;
-    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
     min-height: 3.5rem;
     padding: .5rem;
-    /* Keep the avatar and action in their own gutters when roles wrap. */
+    /* Keep the avatar and action in their own gutters. */
     padding-inline: 3.275rem 2.25rem;
     border-radius: .625rem;
     overflow-wrap: anywhere;
@@ -90,7 +89,6 @@
 .fi-quick-login-row, .fi-quick-login-account-label {
     display: flex;
     align-items: center;
-    flex: 999 1 auto;
     min-width: 0;
     max-width: 100%;
     text-align: start;
@@ -125,11 +123,9 @@
     text-align: start;
     cursor: pointer;
 }
-/* Short rows share a role column. When the identity needs more room,
-   the entire role control takes the next line, including its counter. */
 .fi-quick-login-account .fi-quick-login-role-toggle {
     position: relative;
-    flex: 1 1 clamp(5.5rem, 34%, 8.25rem);
+    justify-self: start;
 }
 .fi-quick-login-role-toggle:disabled { pointer-events: none; }
 .fi-quick-login-role-toggle:focus-visible,
@@ -163,7 +159,6 @@
 }
 .fi-quick-login-account .fi-quick-login-role-content {
     position: relative;
-    flex-basis: 100%;
     margin-top: .375rem;
     padding-top: .375rem;
     border-top: 1px solid var(--ql-line);
@@ -184,7 +179,6 @@
 }
 .fi-quick-login-account[aria-current] .fi-quick-login-end,
 .fi-quick-login-row:is(:hover, :focus-visible) .fi-quick-login-end { color: var(--ql-focus); }
-.fi-quick-login-unavailable-reason { flex-basis: 100%; }
 .fi-quick-login-empty { margin-top: .75rem; color: var(--ql-muted); }
 .fi-quick-login-unavailable {
     margin-top: .75rem;
