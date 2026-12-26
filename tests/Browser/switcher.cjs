@@ -174,6 +174,10 @@ async function checkNativeTenancy(browser) {
         else await counter.click();
         assert.equal(await counter.getAttribute('aria-expanded'), 'true');
         await northRoles.getByRole('list').waitFor();
+        const badges = await northRoles.getByRole('listitem').evaluateAll(items =>
+            items.map(item => item.getBoundingClientRect()));
+        assert.ok(badges[1].left > badges[0].right && badges[1].top === badges[0].top);
+        assert.ok(badges.at(-1).top > badges[0].top, 'role badges wrap onto another line');
         await checkAccountAlignment(login);
         assert.deepEqual(await northRoles.getByRole('listitem').allTextContents(),
             ['Manager', 'Reviewer', 'Coordinator', 'Analyst', 'Dispatcher', 'Supervisor', 'Operator', 'Auditor', 'Editor', 'Observer']);

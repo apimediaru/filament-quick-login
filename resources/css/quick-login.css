@@ -106,7 +106,6 @@
     outline-offset: -2px;
 }
 .fi-quick-login-identifier,
-.fi-quick-login-roles,
 .fi-quick-login-unavailable-reason {
     color: var(--ql-muted);
     font-size: .75rem;
@@ -133,8 +132,20 @@
     outline: 2px solid var(--ql-focus);
     outline-offset: 1px;
 }
-.fi-quick-login-roles {
+.fi-quick-login-roles,
+.fi-quick-login-role-list > li {
     min-width: 0;
+    max-width: 100%;
+    padding: .0625rem .375rem;
+    border-radius: .3125rem;
+    background: var(--ql-soft);
+    box-shadow: inset 0 0 0 1px var(--ql-soft);
+    color: color-mix(in srgb, var(--ql-ink) 70%, var(--ql-muted));
+    font-size: .75rem;
+    font-weight: 500;
+    line-height: 1rem;
+}
+.fi-quick-login-roles {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -169,7 +180,11 @@
     font-weight: 650;
 }
 .fi-quick-login-role-content > strong + ul { margin-top: .25rem; }
-.fi-quick-login-role-list li + li { margin-top: .125rem; }
+.fi-quick-login-role-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+}
 .fi-quick-login-end {
     position: absolute;
     inset-inline-end: .5rem;
