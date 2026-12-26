@@ -8,6 +8,7 @@ use Filament\Contracts\Plugin;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
+use Filament\Models\Contracts\HasTenants;
 use Filament\Panel;
 use Filament\Support\Assets\Css;
 use Filament\Support\Contracts\HasLabel;
@@ -25,7 +26,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Route;
+use InvalidArgumentException;
 use Livewire\Livewire;
+use LogicException;
+use ReflectionFunction;
 use UnitEnum;
 
 use function Illuminate\Support\enum_value;
@@ -35,7 +39,11 @@ final class QuickLoginPlugin implements Plugin
     private const ID = 'quick-login';
 
     /** @var list<string>|Closure(): list<string> */
-    private array|Closure $emails = [];
+    private array|Closure $identifiers = [];
+
+    private string $column = 'email';
+
+    private bool $selectsTenant = false;
 
     /** @var class-string<UnitEnum>|Closure|null */
     private string|Closure|null $roles = null;
@@ -48,17 +56,23 @@ final class QuickLoginPlugin implements Plugin
     }
 
     /** @param list<string>|Closure(): list<string> $emails */
-    public function users(array|Closure $emails): self
+    public function users(array|Closure $emails, string $column = 'email'): self
     {
-        $this->emails = $emails;
+        if (! preg_match('/\A[a-zA-Z_][a-zA-Z0-9_]*\z/', $column)) {
+            throw new InvalidArgumentException('Quick Login users() requires a single column name.');
+        }
+
+        $this->identifiers = $emails;
+        $this->column = $column;
 
         return $this;
     }
 
     /**
      * @template TUser of Model&Authenticatable
+     * @template TTenant of Model
      *
-     * @param  class-string<UnitEnum>|Closure(TUser): (string|UnitEnum|list<string|UnitEnum>)  $roles
+     * @param  class-string<UnitEnum>|Closure(TUser): (string|UnitEnum|list<string|UnitEnum>)|Closure(TUser, TTenant): (string|UnitEnum|list<string|UnitEnum>)  $roles
      */
     public function roles(string|Closure $roles): self
     {
@@ -74,9 +88,34 @@ final class QuickLoginPlugin implements Plugin
      */
     public function tenant(Closure $tenant): self
     {
+        $this->checkTenantMode($this->selectsTenant);
         $this->tenant = $tenant;
 
         return $this;
+    }
+
+    public function tenants(): self
+    {
+        $this->checkTenantMode($this->tenant !== null);
+        $this->selectsTenant = true;
+
+        return $this;
+    }
+
+    private function checkTenantMode(bool $conflict): void
+    {
+        if ($conflict) {
+            throw new LogicException('Quick Login tenant() and tenants() cannot be used together.');
+        }
+    }
+
+    private function mode(): string
+    {
+        return match (true) {
+            $this->selectsTenant => 'tenants',
+            $this->tenant !== null => 'tenant',
+            default => 'account',
+        };
     }
 
     public function getId(): string
@@ -122,7 +161,7 @@ final class QuickLoginPlugin implements Plugin
 
         $guard = $this->guard($panel, $request);
 
-        if ($guard === null || ($emails = $this->allowedEmails()) === []) {
+        if ($guard === null || ($identifiers = $this->allowedIdentifiers()) === []) {
             return '';
         }
 
@@ -151,52 +190,155 @@ final class QuickLoginPlugin implements Plugin
             }
         }
 
+        $this->validateConfiguration($panel, $guard);
         $groups = [];
+        $listedPairs = [];
+        $activeTenant = $this->selectsTenant ? Filament::getTenant() : null;
+        $currentOrganization = $this->organization($currentUser);
+        $currentTenantForRoles = null;
 
-        foreach ($emails as $email) {
-            $matches = $this->findUsers($guard, $email);
-            $user = $matches[0] ?? null;
-            $name = count($matches) === 1 && $user !== null ? Filament::getUserName($user) : null;
-            $organization = $name === null ? null : $this->organization($user);
-            $selection = null;
+        if ($activeTenant !== null) {
+            $currentOrganization = $this->organizationDetails($activeTenant, useKeyForBlankName: true);
+            if ($currentUser instanceof Model && $this->canAccess($currentUser, $panel)) {
+                $currentTenantForRoles = $this->availableTenants($currentUser, $panel)[$currentOrganization['key'] ?? ''] ?? null;
+            }
+        }
+
+        foreach ($identifiers as $identifier) {
+            $matches = $this->findUsers($guard, $identifier);
+            $user = count($matches) === 1 ? $matches[0] : null;
+            $name = $user === null ? null : Filament::getUserName($user);
             $hint = match (true) {
-                $user === null => __('filament-quick-login::login.missing'),
                 count($matches) > 1 => __('filament-quick-login::login.duplicate'),
+                $user === null => __('filament-quick-login::login.missing'),
                 ! $this->canAccess($user, $panel) => __('filament-quick-login::login.denied'),
-                $this->tenant !== null && $organization === null => __('filament-quick-login::login.membership'),
                 default => null,
             };
 
-            if ($hint === null) {
-                $selection = Crypt::encryptString(json_encode([
-                    'panel' => $panel->getId(),
-                    'guard' => $panel->getAuthGuard(),
-                    'session' => $request->session()->token(),
-                    'email' => $email,
-                    'record' => $this->fingerprint($user),
-                    'path' => $path,
-                    'organization' => $organization['key'] ?? null,
-                ], JSON_THROW_ON_ERROR));
+            $choices = [[$this->organization($user), null]];
+            if ($this->selectsTenant && $user !== null && $hint === null) {
+                $choices = [];
+                foreach ($this->availableTenants($user, $panel) as $tenant) {
+                    $choices[] = [$this->organizationDetails($tenant, useKeyForBlankName: true), $tenant];
+                }
+                if ($choices === []) {
+                    $hint = __('filament-quick-login::login.no_tenants');
+                    $choices = [[null, null]];
+                }
+            } elseif ($this->tenant !== null && $choices[0][0] === null && $hint === null) {
+                $hint = __('filament-quick-login::login.membership');
             }
 
-            $roles = count($matches) === 1 ? $this->roleLabels($user) : [];
-            $current = $currentUser !== null && $user?->getAuthIdentifier() === $currentUser->getAuthIdentifier();
-            $groupKey = serialize($organization['key'] ?? null);
-            $groups[$groupKey]['name'] ??= $organization['name'] ?? null;
-            $groups[$groupKey]['accounts'][] = compact('email', 'name', 'selection', 'hint', 'roles', 'current');
+            foreach ($choices as [$organization, $tenant]) {
+                $key = $organization['key'] ?? null;
+                $groupKey = serialize($key);
+
+                if ($tenant !== null && $user !== null) {
+                    $userKey = (string) $user->getAuthIdentifier();
+                    if (isset($listedPairs[$groupKey][$userKey])) {
+                        continue;
+                    }
+                    $listedPairs[$groupKey][$userKey] = true;
+                }
+
+                $selection = $user !== null && $hint === null
+                    ? Crypt::encryptString(json_encode([
+                        'panel' => $panel->getId(),
+                        'guard' => $panel->getAuthGuard(),
+                        'session' => $request->session()->getId(),
+                        'token' => $request->session()->token(),
+                        'mode' => $this->mode(),
+                        'column' => $this->column,
+                        'identifier' => $identifier,
+                        'record' => $this->fingerprint($user),
+                        'path' => $path,
+                        'organization' => $key,
+                    ], JSON_THROW_ON_ERROR))
+                    : null;
+                $roles = $this->roleLabels($user, $tenant);
+                $current = $currentUser !== null && $user?->getAuthIdentifier() === $currentUser->getAuthIdentifier()
+                    && (! $this->selectsTenant || ($key !== null && $key === ($currentOrganization['key'] ?? null)));
+
+                $groups[$groupKey]['name'] ??= $organization['name'] ?? null;
+                $groups[$groupKey]['tenant'] ??= $tenant;
+                $groups[$groupKey]['accounts'][] = compact('identifier', 'name', 'selection', 'hint', 'roles', 'current');
+            }
         }
 
-        $currentOrganization = $this->organization($currentUser);
+        $currentKey = serialize($currentOrganization['key'] ?? null);
+        $currentOrganizationSuffix = null;
+        if ($this->selectsTenant) {
+            $tenantNames = [];
+            foreach ($groups as $key => $group) {
+                if ($group['tenant'] !== null) {
+                    $tenantNames[$group['name']][$key] = $group['tenant'];
+                }
+            }
+            if ($activeTenant !== null && $currentOrganization !== null) {
+                $tenantNames[$currentOrganization['name']][$currentKey] = $activeTenant;
+            }
+            foreach ($tenantNames as $name => $tenants) {
+                if (count($tenants) < 2) {
+                    continue;
+                }
+
+                $slugs = [];
+                foreach ($tenants as $key => $tenant) {
+                    $attribute = $panel->getTenantSlugAttribute() ?? $tenant->getRouteKeyName();
+                    $slugs[$key] = (string) $tenant->getAttribute($attribute);
+                }
+                $uniqueSlugs = count(array_unique($slugs)) === count($slugs) && ! in_array('', $slugs, true);
+
+                foreach ($tenants as $key => $tenant) {
+                    $suffix = '('.($uniqueSlugs ? $slugs[$key] : $tenant->getKey()).')';
+                    if (isset($groups[$key])) {
+                        $groups[$key]['name'] = $name.' '.$suffix;
+                    }
+                    if ($key === $currentKey) {
+                        $currentOrganizationSuffix = $suffix;
+                    }
+                }
+            }
+        }
+
+        $currentName = $currentUser === null ? null : Filament::getUserName($currentUser);
+        $currentIdentifier = $currentUser instanceof Model ? $currentUser->getRawOriginal($this->column) : null;
+        $currentIdentifier = is_string($currentIdentifier) || is_int($currentIdentifier) ? (string) $currentIdentifier : null;
 
         return view($switcher ? 'filament-quick-login::switcher' : 'filament-quick-login::login', [
             'groups' => $groups,
             'action' => $panel->route(self::ID),
-            'currentName' => $currentUser === null ? null : Filament::getUserName($currentUser),
+            'currentName' => $currentName,
+            'currentIdentifier' => $currentIdentifier === $currentName || $currentIdentifier === '' ? null : $currentIdentifier,
             'currentOrganization' => $currentOrganization['name'] ?? null,
-            'currentGroup' => array_search(serialize($currentOrganization['key'] ?? null), array_keys($groups), true) ?: 0,
-            'currentRoles' => $this->roleLabels($currentUser),
+            'currentOrganizationSuffix' => $currentOrganizationSuffix,
+            'currentGroup' => array_search($currentKey, array_keys($groups), true) ?: 0,
+            'currentRoles' => $this->roleLabels($currentUser, $currentTenantForRoles),
             'query' => $request->server('QUERY_STRING', ''),
         ]);
+    }
+
+    /** @return array<int|string, Model> */
+    private function availableTenants(Model&Authenticatable $user, Panel $panel): array
+    {
+        if (! $user instanceof HasTenants) {
+            throw new LogicException('Quick Login tenants() requires the user model to implement Filament HasTenants.');
+        }
+
+        $tenantModel = $panel->getTenantModel();
+        $available = [];
+        foreach ($user->getTenants($panel) as $tenant) {
+            if ($tenantModel === null || ! $tenant instanceof $tenantModel) {
+                continue;
+            }
+
+            $key = $tenant->getKey();
+            if ((is_int($key) || (is_string($key) && $key !== '')) && ! isset($available[$key]) && $user->canAccessTenant($tenant)) {
+                $available[$key] = $tenant;
+            }
+        }
+
+        return $available;
     }
 
     /** @return array{key: int|string, name: string}|null */
@@ -206,7 +348,12 @@ final class QuickLoginPlugin implements Plugin
             return null;
         }
 
-        $organization = ($this->tenant)($user);
+        return $this->organizationDetails(($this->tenant)($user));
+    }
+
+    /** @return array{key: int|string, name: string}|null */
+    private function organizationDetails(mixed $organization, bool $useKeyForBlankName = false): ?array
+    {
         if (! is_object($organization) || ! is_callable([$organization, 'getKey'])) {
             return null;
         }
@@ -220,16 +367,23 @@ final class QuickLoginPlugin implements Plugin
             $name = html_entity_decode(strip_tags($name->toHtml()), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
 
-        if ((! is_int($key) && ! is_string($key)) || $key === ''
-            || ! is_string($name) || trim($name) === '') {
+        if ((! is_int($key) && ! is_string($key)) || $key === '') {
             return null;
+        }
+
+        if (! is_string($name) || trim($name) === '') {
+            if (! $useKeyForBlankName) {
+                return null;
+            }
+
+            $name = (string) $key;
         }
 
         return compact('key', 'name');
     }
 
     /** @return list<string|Htmlable> */
-    private function roleLabels(?Authenticatable $user): array
+    private function roleLabels(?Authenticatable $user, ?Model $tenant): array
     {
         if (! $user instanceof Model || $this->roles === null) {
             return [];
@@ -238,7 +392,14 @@ final class QuickLoginPlugin implements Plugin
         $cases = [];
 
         if ($this->roles instanceof Closure) {
-            $roles = ($this->roles)($user);
+            $callback = new ReflectionFunction($this->roles);
+            if ($tenant === null && $callback->getNumberOfRequiredParameters() > 1) {
+                return [];
+            }
+
+            $roles = $tenant !== null && ($callback->getNumberOfParameters() > 1 || $callback->isVariadic())
+                ? ($this->roles)($user, $tenant)
+                : ($this->roles)($user);
             $roles = is_array($roles) ? $roles : [$roles];
         } elseif (method_exists($user, 'getRoleNames')) {
             $roles = $user->getRoleNames();
@@ -277,13 +438,17 @@ final class QuickLoginPlugin implements Plugin
             is_array($choice)
             && ($choice['panel'] ?? null) === $panel->getId()
             && ($choice['guard'] ?? null) === $panel->getAuthGuard()
-            && ($choice['session'] ?? null) === $request->session()->token()
-            && is_string($email = $choice['email'] ?? null)
-            && in_array($email, $this->allowedEmails(), true),
+            && ($choice['session'] ?? null) === $request->session()->getId()
+            && ($choice['token'] ?? null) === $request->session()->token()
+            && ($choice['mode'] ?? null) === $this->mode()
+            && ($choice['column'] ?? null) === $this->column
+            && is_string($identifier = $choice['identifier'] ?? null)
+            && in_array($identifier, $this->allowedIdentifiers(), true),
             403,
         );
 
-        $matches = $this->findUsers($guard, $email);
+        $this->validateConfiguration($panel, $guard);
+        $matches = $this->findUsers($guard, $identifier);
         abort_unless(count($matches) === 1, 403);
 
         $user = $matches[0];
@@ -292,17 +457,29 @@ final class QuickLoginPlugin implements Plugin
             403,
         );
 
-        $organization = $this->organization($user);
-        abort_unless(
-            ($this->tenant === null || $organization !== null)
-                && ($organization['key'] ?? null) === ($choice['organization'] ?? null),
-            403,
-        );
+        $key = $choice['organization'] ?? null;
+        $selectedTenant = null;
+
+        if ($this->selectsTenant) {
+            abort_unless(is_int($key) || is_string($key), 403);
+            $selectedTenant = $this->availableTenants($user, $panel)[$key] ?? null;
+            abort_unless($selectedTenant !== null, 403);
+        } else {
+            $organization = $this->organization($user);
+            abort_unless(
+                ($this->tenant === null || $organization !== null) && ($organization['key'] ?? null) === $key,
+                403,
+            );
+        }
 
         $path = $choice['path'] ?? null;
         $query = $request->input('query') ?? '';
-        abort_unless($path === null || ($guard->check() && is_string($query)
-            && ! preg_match('/[\x00-\x1f\x7f#]/', $query)), 403);
+        if ($path !== null) {
+            abort_unless($guard->check(), 403);
+            if ($selectedTenant === null) {
+                abort_unless(is_string($query) && ! preg_match('/[\x00-\x1f\x7f#]/', $query), 403);
+            }
+        }
 
         $request->session()->forget(['_old_input', 'errors', 'url.intended', 'auth.password_confirmed_at']);
 
@@ -311,6 +488,10 @@ final class QuickLoginPlugin implements Plugin
         }
 
         $guard->login($user);
+
+        if ($selectedTenant !== null) {
+            return new RedirectResponse($panel->getUrl($selectedTenant) ?? '/', 303, ['Cache-Control' => 'no-store']);
+        }
 
         if ($path !== null) {
             return new RedirectResponse($path.($query === '' ? '' : '?'.$query), 303, ['Cache-Control' => 'no-store']);
@@ -333,15 +514,34 @@ final class QuickLoginPlugin implements Plugin
     }
 
     /** @return list<string> */
-    private function allowedEmails(): array
+    private function allowedIdentifiers(): array
     {
-        $emails = $this->emails instanceof Closure ? ($this->emails)() : $this->emails;
+        $identifiers = $this->identifiers instanceof Closure ? ($this->identifiers)() : $this->identifiers;
 
-        return array_values(array_unique($emails));
+        return array_values(array_unique($identifiers));
+    }
+
+    private function validateConfiguration(Panel $panel, SessionGuard $guard): void
+    {
+        $provider = $guard->getProvider();
+        assert($provider instanceof EloquentUserProvider);
+
+        if ($this->selectsTenant && ! $panel->hasTenancy()) {
+            throw new LogicException('Quick Login tenants() requires a panel with native Filament tenancy.');
+        }
+
+        $model = $provider->createModel();
+        if ($this->selectsTenant && ! $model instanceof HasTenants) {
+            throw new LogicException('Quick Login tenants() requires the user model to implement Filament HasTenants.');
+        }
+
+        if (! in_array($this->column, $model->getConnection()->getSchemaBuilder()->getColumnListing($model->getTable()), true)) {
+            throw new LogicException("Quick Login users() column [{$this->column}] does not exist on [{$model->getTable()}].");
+        }
     }
 
     /** @return list<Model&Authenticatable> */
-    private function findUsers(SessionGuard $guard, string $email): array
+    private function findUsers(SessionGuard $guard, string $identifier): array
     {
         $provider = $guard->getProvider();
         assert($provider instanceof EloquentUserProvider);
@@ -351,7 +551,7 @@ final class QuickLoginPlugin implements Plugin
         ($provider->getQueryCallback())?->__invoke($query);
 
         return array_values($query
-            ->where($model->qualifyColumn('email'), $email)
+            ->where($model->qualifyColumn($this->column), $identifier)
             ->limit(2)
             ->useWritePdo()
             ->get()

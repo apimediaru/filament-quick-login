@@ -1,35 +1,69 @@
 <form method="post" action="{{ $action }}" class="fi-quick-login-card" aria-labelledby="fi-quick-login-heading"
+    x-data="{
+        describedField: null,
+        rows() { return [...$el.querySelectorAll('button[name=selection]:enabled')] },
+        identifierField() {
+            const inputs = [...document.querySelectorAll('form#form input')]
+                .filter(input => !input.matches(':disabled, [readonly]')
+                    && input.getClientRects().length && getComputedStyle(input).visibility === 'visible'
+                    && !input.closest('[inert], [aria-hidden=true]'))
+            const preferred = inputs.filter(input => input.autocomplete === 'username')
+            if (preferred.length) return preferred.length === 1 ? preferred[0] : null
+            const fallback = inputs.filter(input => ['email', 'tel', 'text'].includes(input.type))
+            return fallback.length === 1 ? fallback[0] : null
+        },
+        describeShortcut() {
+            const field = this.identifierField()
+            const id = 'fi-quick-login-shortcut'
+            for (const input of new Set([this.describedField, field])) {
+                if (!input) continue
+                const ids = new Set((input.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean))
+                if (input === field && $el.getClientRects().length && this.rows().length) ids.add(id)
+                else ids.delete(id)
+                if (ids.size) input.setAttribute('aria-describedby', [...ids].join(' '))
+                else input.removeAttribute('aria-describedby')
+            }
+            this.describedField = field
+        },
+        focusRow(event) {
+            if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+            const rows = this.rows()
+            if (!rows.length) return
+            const row = event.target.closest('.fi-quick-login-account')?.querySelector('button[name=selection]:enabled')
+            const next = event.key === 'ArrowDown'
+            let index = rows.indexOf(row)
+            if (index < 0) index = next ? -1 : 0
+            event.preventDefault()
+            event.stopPropagation()
+            rows[(index + (next ? 1 : -1) + rows.length) % rows.length].focus()
+        },
+        focusRoles(event) {
+            const account = event.target.closest('.fi-quick-login-account')
+            const target = event.key === 'ArrowRight' && event.target.matches('.fi-quick-login-row')
+                ? account?.querySelector('.fi-quick-login-role-toggle:enabled')
+                : event.key === 'ArrowLeft' && event.target.closest('.fi-quick-login-role-details')
+                    ? account?.querySelector('.fi-quick-login-row:enabled') : null
+            if (!target) return
+            event.preventDefault()
+            event.stopPropagation()
+            target.focus()
+        }
+    }"
+    x-on:keydown.down="if (!$event.target.matches('.fi-quick-login-role-list')) focusRow($event)"
+    x-on:keydown.up="if (!$event.target.matches('.fi-quick-login-role-list')) focusRow($event)"
     @if ($switcher)
         x-bind:role="$refs.panel.hasAttribute('role') ? null : 'menu'"
         x-on:submit="$refs.query.value = window.location.search.slice(1)"
+        x-on:keydown.left="focusRoles($event)" x-on:keydown.right="focusRoles($event)"
     @else
-        x-data="{
-            describeShortcut() {
-                const email = document.querySelector('form#form input[type=email]')
-                if (!email) return
-                const ids = new Set((email.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean))
-                if ($el.getClientRects().length && $el.querySelector('button:enabled')) ids.add('fi-quick-login-shortcut')
-                else ids.delete('fi-quick-login-shortcut')
-                if (ids.size) email.setAttribute('aria-describedby', [...ids].join(' '))
-                else email.removeAttribute('aria-describedby')
-            }
-        }"
         x-init="$nextTick(() => describeShortcut())"
         x-on:resize.window="describeShortcut()"
-        x-on:focusin.window="if ($event.target.matches('form#form input[type=email]')) describeShortcut()"
-        x-on:keydown.down.prevent="$focus.wrap().next()" x-on:keydown.up.prevent="$focus.wrap().previous()"
+        x-on:focusin.window="if ($event.target.matches('form#form input')) describeShortcut()"
+        x-on:change.window="if ($event.target.matches('[name=fi-quick-login-tab]')) $nextTick(() => describeShortcut())"
         x-on:keydown.window="
-            if (($event.key === 'ArrowDown' || $event.key === 'ArrowUp')
-                && !$event.defaultPrevented && !$event.isComposing
-                && !$event.altKey && !$event.ctrlKey && !$event.metaKey && !$event.shiftKey
-                && ($event.target === document.body
-                    || ($event.target.matches('form#form input[type=email]') && !$event.target.value)
-                    || $event.target.matches('[data-quick-login-tab]:checked'))
-                && $el.getClientRects().length && $el.querySelector('button:enabled')) {
-                $event.preventDefault()
-                if ($event.key === 'ArrowDown') $focus.first()
-                else $focus.last()
-            }
+            if (['ArrowDown', 'ArrowUp'].includes($event.key) && $el.getClientRects().length
+                && ($event.target === document.body || ($event.target === identifierField() && !$event.target.value)
+                    || $event.target.matches('[data-quick-login-tab]:checked'))) focusRow($event)
         "
     @endif
 >
@@ -61,33 +95,37 @@
                 @endif
                 <ul class="fi-quick-login-accounts" @if ($switcher) role="none" @endif>
                     @foreach ($group['accounts'] as $account)
-                        <li @if ($switcher) role="none" @endif>
+                        <li class="fi-quick-login-account" @if ($switcher) role="none" @endif>
                             <button class="fi-quick-login-row"
                                 @if ($account['selection'] !== null)
                                     type="submit" name="selection" value="{{ $account['selection'] }}"
+                                    @if ($group['name'] !== null) aria-describedby="{{ $headingId }}" @endif
+                                    @if ($switcher) role="menuitem" tabindex="-1" @endif
                                 @else
                                     type="button" disabled
                                 @endif
-                                @if ($switcher) role="menuitem" tabindex="-1" @endif
                                 @if ($account['current']) aria-current="true" @endif
                             >
-                                <span class="fi-quick-login-avatar" aria-hidden="true">{{ mb_substr(\Illuminate\Support\Str::initials($account['name'] ?: $account['email'], true), 0, 2) }}</span>
+                                <span class="fi-quick-login-avatar" aria-hidden="true">{{ mb_substr(\Illuminate\Support\Str::initials($account['name'] ?: $account['identifier'], true), 0, 2) }}</span>
                                 <span class="fi-quick-login-identity">
-                                    @if ($account['name'] && $account['name'] !== $account['email'])
+                                    @if ($account['name'] && $account['name'] !== $account['identifier'])
                                         <strong>{{ $account['name'] }}</strong>
                                     @endif
-                                    <span class="fi-quick-login-email">{{ $account['email'] }}</span>
+                                    <span class="fi-quick-login-identifier">{{ $account['identifier'] }}</span>
                                     @if ($account['hint'])
                                         <small>{{ $account['hint'] }}</small>
                                     @endif
                                 </span>
-                                @include('filament-quick-login::role-labels', ['labels' => $account['roles']])
                                 @if ($account['current'])
                                     <x-heroicon-m-check class="fi-quick-login-end" aria-hidden="true" />
                                 @elseif ($account['selection'] !== null)
                                     <x-heroicon-m-arrow-right-end-on-rectangle class="fi-quick-login-end" aria-hidden="true" />
                                 @endif
                             </button>
+                            @include('filament-quick-login::role-labels', [
+                                'labels' => $account['roles'],
+                                'roleAccount' => implode(' · ', array_filter([$account['name'] ?? $account['identifier'], $group['name']])),
+                            ])
                         </li>
                     @endforeach
                 </ul>
