@@ -101,6 +101,26 @@ async function checkIdentifierField(browser) {
     await page.close();
 }
 
+async function checkAccountAlignment(container) {
+    const rows = await container.locator('.fi-quick-login-account').evaluateAll(accounts => accounts.map(account => {
+        const box = selector => account.querySelector(selector)?.getBoundingClientRect();
+        const icon = box('.fi-quick-login-end');
+        const avatar = box('.fi-quick-login-avatar');
+        const role = box('.fi-quick-login-role-toggle');
+        return {
+            right: icon.right,
+            offset: icon.top + icon.height / 2 - avatar.top - avatar.height / 2,
+            gap: role ? icon.left - role.right : null,
+        };
+    }));
+    assert.ok(rows.length > 1);
+    for (const row of rows) {
+        assert.ok(Math.abs(row.right - rows[0].right) < 1, 'all row actions share the same right edge');
+        assert.ok(Math.abs(row.offset) < 1, 'the action stays aligned with the avatar');
+        assert.ok(row.gap === null || row.gap >= 8, 'role controls stay clear of the action');
+    }
+}
+
 async function checkNativeTenancy(browser) {
     for (const isMobile of [false, true]) {
         const page = await browser.newPage({
@@ -116,6 +136,7 @@ async function checkNativeTenancy(browser) {
         if (isMobile) await page.locator('.fi-quick-login-tabs label:has([data-quick-login-tab])').tap();
         const northLogin = await exactAccount(login, 'ivan', north);
         const southLogin = await exactAccount(login, 'ivan', south);
+        await checkAccountAlignment(login);
         const hints = login.locator('.fi-quick-login-hints');
         assert.equal(await hints.isVisible(), !isMobile);
         const unavailable = login.locator('details.fi-quick-login-unavailable');
@@ -150,6 +171,7 @@ async function checkNativeTenancy(browser) {
         else await counter.click();
         assert.equal(await counter.getAttribute('aria-expanded'), 'true');
         await northRoles.getByRole('list').waitFor();
+        await checkAccountAlignment(login);
         assert.deepEqual(await northRoles.getByRole('listitem').allTextContents(),
             ['Manager', 'Reviewer', 'Coordinator', 'Analyst', 'Dispatcher', 'Supervisor', 'Operator', 'Auditor', 'Editor', 'Observer']);
         assert.equal(new URL(page.url()).pathname, '/native/login');
@@ -203,6 +225,7 @@ async function checkNativeTenancy(browser) {
         else await trigger.press('ArrowDown');
         await menu.waitFor();
         assert.equal(await menu.locator('[aria-current=true]').count(), 1);
+        await checkAccountAlignment(menu);
         const southMenu = menu.locator('[aria-current=true][data-identifier=ivan]');
         assert.equal(await southMenu.locator('button[name=selection]').count(), 0);
         await southMenu.getByText('Current account', { exact: true }).waitFor();
